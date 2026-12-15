@@ -1,40 +1,31 @@
-# Secrets
+# Python and uv
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Each product's app repository lives here with its own git (RN-102)
+app/
+
+# Secrets never enter git (RN-703)
 .env
 .env.*
 !.env.example
+secrets/
+*.pem
+*.key
 
-# Approvals (written only by humans via the trama CLI)
+# Personal Claude Code settings
+.claude/settings.local.json
+
+# Trama runtime scratch
+.trama/tmp/
+
+# Additional exclusions for scaffold
 .trama/approvals/*
 !.trama/approvals/.gitkeep
-
-# Tests
-__pycache__/
-*.pyc
-*.pyo
-.pytest_cache/
-.mypy_cache/
-*.egg-info/
 dist/
 build/
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# OS
+*.egg-info/
 .DS_Store
 Thumbs.db
-
-# App repository (separate git)
-app/.git
-app/node_modules/
-app/dist/
-app/.next/
-app/build/
-
-# Temporary files
-*.tmp
-*.temp
-*.hermes-tmp*
