@@ -3,12 +3,12 @@
   "permissions": {
     "allow": [
       "Bash(make check)",
-      "Bash(uv sync --project tools/trama)",
+      "Bash(uv sync --project tools/trama*)",
       "Bash(uv run --project tools/trama trama *)",
       "Bash(uv run --project tools/trama pytest *)",
       "Bash(uv run --project tools/trama ruff *)",
       "Bash(uv run --project tools/trama mypy *)",
-      "Bash(uv run --project tools/trama lint-imports)",
+      "Bash(uv run --project tools/trama lint-imports*)",
       "Bash(git switch *)",
       "Bash(git add *)",
       "Bash(git commit *)"
@@ -41,7 +41,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/scope_guard.py\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/guarda_escopo.py\""
           }
         ]
       },
@@ -50,7 +50,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/secrets_guard.py\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/guarda_segredos.py\""
           }
         ]
       }
@@ -61,7 +61,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/formatter.py\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/formatar.py\""
           }
         ]
       }
@@ -71,7 +71,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/final_check.py\"",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.trama/hooks/checar_no_fim.py\"",
             "timeout": 600
           }
         ]

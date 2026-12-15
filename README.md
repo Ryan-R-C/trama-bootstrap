@@ -1,47 +1,22 @@
-# Trama Bootstrap
+# Trama
 
-A project scaffold for the Trama Bootstrap process.
+Trama is an open-source base repository of agent skills, subagents, hooks and text templates that takes a conversation or a task description to an approved pull request. Nothing becomes code before three recorded human approvals: the spec, the plan and the pull request.
 
-## Structure
+> **Status:** early development. The skills, the hooks and the `trama` CLI do not exist yet.
 
-This repository holds the **process** of a product, not its code. The product's actual code lives in a separate repository in the `app/` folder with its own git.
+## Two ways to start
 
-## The Trama Process
+- **New product:** create a repository from this template, then run `/trama-init`.
+- **Existing project without AI:** run `trama adopt <repository>`.
 
-1. **interview** - Record the briefing and objectives
-2. **rules** - Define business rules with tests  
-3. **architecture** - Document technology stack and ADRs
-4. **Gate 1** - Human approves the spec
-5. **plan** - Split work into tasks
-6. **Gate 2** - Human approves the plan
-7. **implement** - Write code (tests first)
-8. **review** - Architecture and security review
-9. **publish** - Open pull request
-10. **Gate 3** - Human merges
+Each product gets two public repositories: the scaffold, which holds the process (specs, plans, decisions, approvals, board, reviews), and the app, which holds the code and lives in the scaffold's `app/` folder with its own git.
 
-## Commands
+Always open your coding agent at the root of the scaffold: project hooks load from the folder where the session starts.
 
-```bash
-uv sync --project tools/trama    # Install the trama CLI
-```
+## Inspiration
 
-## Starting a New Feature
+Trama was inspired by Urdume and by Curso em Vídeo. No text, skill or file from Urdume is reused here.
 
-Run `trama interview` and provide your project description to begin.
+## License
 
-## Documentation
-
-- `AGENTS.md` - Agent rules and workflow
-- `CLAUDE.md` - Agent instructions and folder map
-- `.trama/templates/` - Templates for briefing, objectives, plan, ADR, PR
-- `.agents/skills/` - Skills (trama-interview, trama-rules, trama-architecture, trama-plan, trama-board, trama-approve)
-- `.trama/hooks/` - Scope guard, secrets guard, formatter, final check
-- `.trama/templates/` - Text templates
-
-## Standards
-
-- Conventional Commits
-- Tests first (TDD)
-- Three human approvals required
-- Files are the memory (no chat history)
-- Scope enforced via plan approvals
+[MIT](LICENSE)
