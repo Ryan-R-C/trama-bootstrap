@@ -1,0 +1,4 @@
+# Trama Bootstrap Project Configuration
+project_name = "Trama Bootstrap"
+docs_language = "pt-BR"
+default_branch = "main"

@@ -1,0 +1,170 @@
+"""Hook: secrets-guard - PreToolUse for Read|Edit|Write|Bash (T-15).
+
+Prevents reading/writing of sensitive files (`.env`, `*.pem`,
+SSH keys, `secrets/`), `.trama/approvals/` (approval only through
+skill or human terminal), and Bash commands containing secrets or
+`trama approve`. Extra project patterns live in
+`.trama/secrets.txt` (one regex per line; `#` starts comment).
+
+Only standard library (hooks run in < 200ms).
+
+Input: JSON via stdin (tool_name, tool_input, cwd, session_id).
+Output: exit 0 (allow), 2 (block with message in stderr).
+Unexpected exception also exits with 2: if it cannot decide, it blocks.
+"""
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+# Blocked path patterns (regex, case-insensitive).
+BLOCKED_PATH_PATTERNS = [
+    r"\.env(\..*)?$",  # .env, .env.local, .env.production, ...
+    r".*\.pem$",
+    r".*\.key$",
+    r".*\.crt$",
+    r"id_rsa(\.pub)?$",
+    r"id_ed25519(\.pub)?$",
+    r"id_ecdsa(\.pub)?$",
+    r"secrets/",
+    r"\.aws/credentials$",
+    r"\.ssh/",
+    r"\.trama/approvals/",
+]
+
+# Allowed path patterns (versioned examples).
+ALLOWED_PATH_PATTERNS = [
+    r"\.env\.example$",
+    r"\.env\.sample$",
+    r"\.env\.template$",
+]
+
+# Allowed env filenames — removed from Bash command before
+# testing, so "cat .env.example" passes and "cat .env" does not.
+ALLOWED_ENV_NAMES = (".env.example", ".env.sample", ".env.template")
+
+# Bash snippets that, when cited in a command, mean secret access.
+BLOCKED_BASH_TOKENS = [
+    r"\.env\b",
+    r"\.env\.",
+    r"\.pem\b",
+    r"\.key\b",
+    r"id_rsa\b",
+    r"id_ed25519\b",
+    r"secrets/",
+    r"\.aws/credentials\b",
+]
+
+APPROVE_PATTERN = r"\btrama\s+approve\b"
+
+
+def load_extra_patterns(cwd: str) -> list[str]:
+    """Regexes from `.trama/secrets.txt` (ignore empty/comments)."""
+    path = Path(cwd) / ".trama" / "secrets.txt"
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    patterns = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#"):
+            patterns.append(stripped)
+    return patterns
+
+
+def first_match(text: str, patterns: list[str]) -> str | None:
+    for pattern in patterns:
+        try:
+            if re.search(pattern, text, re.IGNORECASE):
+                return pattern
+        except re.error:
+            continue
+    return None
+
+
+def is_allowed_path(path: str) -> bool:
+    return first_match(path, ALLOWED_PATH_PATTERNS) is not None
+
+
+def blocked_reason_for_path(file_path: str, extra_patterns: list[str]) -> str | None:
+    """Reason for blocking the path, or None if allowed."""
+    normalized = file_path.replace("\\", "/")
+    if is_allowed_path(normalized):
+        return None
+    pattern = first_match(normalized, BLOCKED_PATH_PATTERNS)
+    if pattern:
+        return pattern
+    return first_match(normalized, extra_patterns)
+
+
+def blocked_reason_for_bash(command: str, extra_patterns: list[str]) -> str | None:
+    """Reason for blocking the Bash command, or None if allowed."""
+    if re.search(APPROVE_PATTERN, command, re.IGNORECASE):
+        return "trama approve"
+    cleaned = command
+    for name in ALLOWED_ENV_NAMES:
+        cleaned = cleaned.replace(name, "")
+    pattern = first_match(cleaned, BLOCKED_BASH_TOKENS)
+    if pattern:
+        return pattern
+    return first_match(cleaned, extra_patterns)
+
+
+def block(message_lines: list[str]) -> None:
+    for line in message_lines:
+        print(line, file=sys.stderr)
+    sys.exit(2)
+
+
+def main() -> None:
+    try:
+        input_data = json.load(sys.stdin)
+    except json.JSONDecodeError:
+        block(["❌ Secrets guard: Invalid JSON in input"])
+
+    tool_name = input_data.get("tool_name", "")
+    tool_input = input_data.get("tool_input", {}) or {}
+    cwd = input_data.get("cwd", os.getcwd())
+    extra_patterns = load_extra_patterns(cwd)
+
+    if tool_name in ("Read", "Edit", "Write"):
+        file_path = tool_input.get("file_path", "")
+        if file_path:
+            reason = blocked_reason_for_path(file_path, extra_patterns)
+            if reason:
+                block(
+                    [
+                        f"❌ Secrets guard: Access blocked to sensitive file: {file_path}",
+                        f"   Matching pattern: {reason}",
+                        ("   .env files, keys, secrets and approvals cannot be"
+                        " read/edited directly."),
+                        "   Use .env.example for examples and /trama-approve for approvals.",
+                    ]
+                )
+    elif tool_name == "Bash":
+        command = tool_input.get("command", "")
+        if command:
+            reason = blocked_reason_for_bash(command, extra_patterns)
+            if reason:
+                block(
+                    [
+                        f"❌ Secrets guard: Command blocked ({reason}): {command}",
+                        "   Commands accessing secrets or direct approval are not allowed.",
+                        "   Approval is only through /trama-approve skill or your terminal.",
+                    ]
+                )
+
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as exc:  # nosec BLE001  # if cannot decide, blocks
+        print(f"❌ Secrets guard: unexpected error ({exc}); blocking for security.", file=sys.stderr)
+        sys.exit(2)
