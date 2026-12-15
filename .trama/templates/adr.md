@@ -1,37 +1,37 @@
-<!-- Template T-11. Copie para docs/adr/<id>-<titulo>.md e preencha. -->
-# ADR — <id>-<título>
+<!-- Template T-11. Copy to docs/adr/<id>-<title>.md and fill in. -->
+# ADR — <id>-<title>
 
-## Contexto
+## Context
 -
-<qual o contexto atual que levou a esta decisão?>
+<what is the current context that led to this decision?>
 
-## Decisão
+## Decision
 -
-<a decisão tomada>
+<the decision made>
 
-## Conseqüências
-### Positivas
+## Consequences
+### Positives
 -
-<benefícios da decisão>
+<benefits of the decision>
 
-### Negativas
+### Negatives
 -
-<custos, limitações ou riscos>
+<costs, limitations, or risks>
 
-## Alternativas Consideradas
+## Alternatives Considered
 -
-<outras opções que foram analisadas e por que foram rejeitadas>
+<other options that were analyzed and why they were rejected>
 
 ## Status
-- [ ] Proposta
-- [ ] Aceita
-- [ ] Depreciada
-- [ ] Substituída por
+- [ ] Proposed
+- [ ] Accepted
+- [ ] Deprecated
+- [ ] Superseded by
 
-## Data
+## Date
 -
-<data da decisão>
+<decision date>
 
-## Responsável
+## Responsible
 -
-<quem tomou a decisão>
+<who made the decision>

@@ -1,27 +1,27 @@
-<!-- Template T-07. Copie para docs/spec/00-briefing.md e preencha.
-     Grave o pedido original sem reescrever. -->
-# Briefing — <título do projeto ou da feature>
+<!-- Template T-07. Copy to docs/spec/00-briefing.md and fill in.
+     Record the original request verbatim. -->
+# Briefing — <project or feature title>
 
-Pedido original (verbatim):
+Original request (verbatim):
 >
-<cole aqui o pedido como foi feito, sem reescrever>
+<paste the request as received, without rewriting>
 
-Problema / contexto:
+Problem / Context:
 -
-<o que acontece hoje e por que incomoda>
+<what is happening now and why it's a problem>
 
-Restrições conhecidas:
+Known constraints:
 -
-<prazo, budget, ferramenta obrigatória, sistema que não pode mudar…>
+<deadline, budget, required tool, system that cannot change...>
 
-Públic-alvo:
+Target audience:
 -
-<quem usa este sistema? quais personas?>
+<who uses this system? which personas?>
 
-Objetivos de negócio:
+Business objectives:
 -
-<o que o negócio quer alcançar com isto?>
+<what does the business want to achieve with this?>
 
 SUCCESS CRITERIA:
 -
-<como saber que entregou o certo? critérios mensuráveis.>
+<how to know it delivered the right thing? measurable criteria>

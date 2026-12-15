@@ -91,10 +91,10 @@ def find_plan_approval(task_id: str, cwd: str) -> dict[str, Any] | None:
             data = json.loads(file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if data.get("tipo") != "plan":
+        if data.get("type") != "plan":
             continue
-        if data.get("tarefa") in (None, "", task_id) or _approval_covers(data, task_id):
-            candidates.append((str(data.get("em", "")), data))
+        if data.get("task") in (None, "", task_id) or _approval_covers(data, task_id):
+            candidates.append((str(data.get("at", "")), data))
     if not candidates:
         return None
     candidates.sort(key=lambda item: item[0], reverse=True)
@@ -107,13 +107,13 @@ def _approval_covers(approval: dict[str, Any], task_id: str) -> bool:
 
 def allowed_globs_for_task(approval: dict[str, Any], task_id: str) -> list[str]:
     """Globs from the task in the approval; fallback: all files in scope."""
-    escopo = approval.get("scope_tasks") or []
-    for tarefa in escopo:
-        if tarefa.get("id") == task_id:
-            return list(tarefa.get("files", []) or [])
+    scope = approval.get("scope_tasks") or []
+    for task in scope:
+        if task.get("id") == task_id:
+            return list(task.get("files", []) or [])
     globs: list[str] = []
-    for tarefa in escopo:
-        globs.extend(tarefa.get("files", []) or [])
+    for task in scope:
+        globs.extend(task.get("files", []) or [])
     return globs
 
 

@@ -1,34 +1,34 @@
-<!-- Template T-09. Copie para docs/plans/01-plano.md e preencha. -->
-# Plano — <título do projeto ou da feature>
+<!-- Template T-09. Copy to docs/plans/01-plan.md and fill in. -->
+# Plan — <project or feature title>
 
-## Entregas por Camada
+## Deliverables by Layer
 
 ### Backend
-- [ ] Rotas e endpoints API
-- [ ] Serviços e lógica de negócio
-- [ ] Banco de dados e migrations
-- [ ] Testes unitários e de integração
+- [ ] API routes and endpoints
+- [ ] Services and business logic
+- [ ] Database and migrations
+- [ ] Unit and integration tests
 
 ### Frontend
-- [ ] Componentes React
-- [ ] Estilização com Tailwind
-- [ ] Páginas e navegação
-- [ ] Estado global (se houver)
+- [ ] React components
+- [ ] Styling with Tailwind
+- [ ] Pages and navigation
+- [ ] Global state (if any)
 
-### Testes
-- [ ] Testes unitários
-- [ ] Testes de integração
-- [ ] Testes E2E (se houver)
+### Tests
+- [ ] Unit tests
+- [ ] Integration tests
+- [ ] E2E tests (if applicable)
 
-### Documentação
-- [ ] README atualizado
-- [ ] API docs (se applicable)
-- [ ] Guia de desenvolvimento
+### Documentation
+- [ ] README updated
+- [ ] API docs (if applicable)
+- [ ] Development guide
 
 ## Board Cards
-- Cartão 1: <descrição>
-- Cartão 2: <descrição>
-- Cartão 3: <descrição>
+- Card 1: <description>
+- Card 2: <description>
+- Card 3: <description>
 
-## Observações
-- <qualquer outra observação sobre o plano>
+## Observations
+- <any other observations about the plan>

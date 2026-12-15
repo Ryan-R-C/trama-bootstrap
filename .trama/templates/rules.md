@@ -1,22 +1,22 @@
-<!-- Template T-10. Copie para docs/rules/<nome>.md e preencha. -->
-# Regra de Negócio — <nome da regra>
+<!-- Template T-10. Copy to docs/rules/<name>.md and fill in. -->
+# Business Rule — <rule name>
 
-## Descrição
+## Description
 -
-<descrição detalhada da regra>
+<detailed description of the rule>
 
-## Padrão
+## Pattern
 -
-<exemplo do padrão esperado>
+<example of the expected pattern>
 
-## Exceções
+## Exceptions
 -
-<quando a regra não se aplica>
+<when the rule does not apply>
 
-## Teste de Validação
+## Validation Test
 -
-<como testar esta regra>
+<how to test this rule>
 
-## Consequências
+## Consequences
 -
-<o que acontece se a regra for violada>
+<what happens if the rule is violated>

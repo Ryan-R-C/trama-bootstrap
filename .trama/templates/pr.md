@@ -1,32 +1,32 @@
-<!-- Template T-12. Para o corpo do Pull Request. -->
-# Pull Request — <título da mudança>
+<!-- Template T-12. For the Pull Request body. -->
+# Pull Request — <change title>
 
-## Descrição
+## Description
 -
-<o que mudou e por quê>
+<what changed and why>
 
-## Tipo de mudança
-- [ ] Nova funcionalidade
-- [ ] Correção de bug
-- [ ] Refatoração
-- [ ] Atualização de dependência
-- [ ] Documentação
-- [ ] Outro: <especifique>
+## Change Type
+- [ ] New feature
+- [ ] Bug fix
+- [ ] Refactoring
+- [ ] Dependency update
+- [ ] Documentation
+- [ ] Other: <specify>
 
 ## Checklist
-- [ ] Testes escritos e passando
-- [ ] Documentação atualizada
-- [ ] Código segue os padrões de estilo (ruff/prettier)
-- [ ] Mudanças de escopo estão documentadas
-- [ ] Nenhum segredo foi adicionado acidentalmente
-- [ ] Commit segue Convencional Commits
+- [ ] Tests written and passing
+- [ ] Documentation updated
+- [ ] Code follows style guidelines (ruff/prettier)
+- [ ] Scope changes documented
+- [ ] No secrets accidentally added
+- [ ] Commit follows Conventional Commits
 
-## Referências
-- Issue relacionada: <número ou URL>
-- Spec: <link ou referência>
-- Plan: <link ou referência>
+## References
+- Related issue: <number or URL>
+- Spec: <link or reference>
+- Plan: <link or reference>
 
-## Análise Impacto
-- Áreas afetadas:
-- Dependências alteradas:
-- Compatibilidade quebrada: [ ] Sim [ ] Não
+## Impact Analysis
+- Affected areas:
+- Changed dependencies:
+- Breaking compatibility: [ ] Yes [ ] No

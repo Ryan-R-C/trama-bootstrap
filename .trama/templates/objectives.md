@@ -1,22 +1,22 @@
-<!-- Template T-08. Copie para docs/spec/01-objetivos.md e preencha. -->
-# Objetivos — <título do projeto ou da feature>
+<!-- Template T-08. Copy to docs/spec/01-objectives.md and fill in. -->
+# Objectives — <project or feature title>
 
-## Objetivos Principais
+## Primary Objectives
 -
-<objetivo principal em formato SMART>
+<primary objective in SMART format>
 
-## Objetivos Secundários
+## Secondary Objectives
 -
-<objetivos adicionais>
+<additional objectives>
 
-## Métricas de Sucesso
+## Success Metrics
 -
-<como medir se atingiu cada objetivo>
+<how to measure if each objective was achieved>
 
-## Dependências
+## Dependencies
 -
-<o que depende deste projeto para funcionar>
+<what depends on this project to work>
 
-## Fora de Escopo (Out of Scope)
+## Out of Scope
 -
-<o que NÃO será entregue nesta versão>
+<what will NOT be delivered in this version>
