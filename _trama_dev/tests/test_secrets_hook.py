@@ -63,7 +63,7 @@ def test_hook_blocks_env_pem_and_ssh_keys() -> None:
         "/project/.aws/credentials",
     ):
         result = _run_hook(_read_payload(path))
-        assert result.returncode == 2, f"{path} deveria bloquear: {result.stderr}"
+        assert result.returncode == 2, f"{path} should be blocked: {result.stderr}"
         assert "Secrets guard" in result.stderr or "Guarda-segredos" in result.stderr
 
 
@@ -74,7 +74,7 @@ def test_hook_allows_env_example_and_normal_files() -> None:
         "/project/docs/spec/001.md",
     ):
         result = _run_hook(_read_payload(path))
-        assert result.returncode == 0, f"{path} deveria passar: {result.stderr}"
+        assert result.returncode == 0, f"{path} should pass: {result.stderr}"
 
 
 def test_hook_blocks_approvals_write_and_bash_approve() -> None:
@@ -103,7 +103,7 @@ def test_hook_blocks_bash_citing_env(tmp_path: Path) -> None:
         "grep SECRET .env.production",
     ):
         result = _run_hook(_bash_payload(command, cwd=str(tmp_path)), cwd=tmp_path)
-        assert result.returncode == 2, f"Bash deveria bloquear: {command}"
+        assert result.returncode == 2, f"Bash should be blocked: {command}"
 
 
 def test_hook_honors_extra_patterns_from_secrets_txt(tmp_path: Path) -> None:
@@ -121,11 +121,11 @@ def test_hook_honors_extra_patterns_from_secrets_txt(tmp_path: Path) -> None:
 
 def test_precommit_template_exists_and_calls_gitleaks() -> None:
     template = TEMPLATES_DIR / "pre-commit-config.yaml"
-    assert template.is_file(), "templates/pre-commit-config.yaml ausente"
+    assert template.is_file(), "missing templates/pre-commit-config.yaml"
     data = yaml.safe_load(template.read_text(encoding="utf-8"))
     assert isinstance(data, dict)
     repos = data.get("repos", [])
-    assert repos, "pre-commit sem repos"
+    assert repos, "pre-commit config has no repos"
     dumped = json.dumps(data).lower()
     assert "gitleaks" in dumped
 
@@ -134,12 +134,12 @@ def test_settings_registers_secrets_hook() -> None:
     settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
     hooks = settings.get("hooks", {})
     pre = hooks.get("PreToolUse", [])
-    assert pre, "settings sem PreToolUse"
+    assert pre, "settings has no PreToolUse hooks"
     entries = [entry for entry in pre if "secrets_guard.py" in json.dumps(entry)]
-    assert entries, "secrets_guard.py não registrado nos hooks"
+    assert entries, "secrets_guard.py not registered in hooks"
     matchers = " ".join(entry.get("matcher", "") for entry in entries)
     for tool in ("Read", "Edit", "Write", "Bash"):
-        assert tool in matchers, f"matcher do secrets-guard sem {tool}: {matchers}"
+        assert tool in matchers, f"secrets-guard matcher missing {tool}: {matchers}"
 
 
 def test_hook_blocks_when_payload_is_not_json() -> None:

@@ -1,60 +1,60 @@
-"""T-12: aprovações humanas (RN-503).
+"""T-12: human approvals (RN-503).
 
-Cada aprovação é um arquivo JSON em ``.trama/approvals/`` guardando o
-hash SHA-256 do documento normalizado (LF, sem espaços no fim das
-linhas). Mudou o documento, a aprovação deixa de valer. O histórico
-fica no git; o CI roda ``verify-approvals`` e recusa o PR se uma
-aprovação foi criada por commit do bot ou do agente.
+Each approval is a JSON file under ``.trama/approvals/`` holding the
+SHA-256 hash of the normalized document (LF, no trailing spaces at line
+ends). Once the document changes, the approval no longer counts. The
+history lives in git; CI runs ``verify-approvals`` and refuses the PR
+when an approval was created by a bot or agent commit.
 
-Refatorado para delegar para a camada de serviços (ApprovalRegistry Singleton),
-mantendo a API pública existente para compatibilidade com testes.
-Aplica os princípios SOLID:
-- SRP: ApprovalRegistry separa criação, carga e verificação de aprovações
-- DIP: depende de abstrações (Protocol), não de implementações
-- Singleton: única instância gerencia o registro de aprovações
+Refactored to delegate to the service layer (ApprovalRegistry Singleton),
+keeping the existing public API for compatibility with tests.
+Applies SOLID principles:
+- SRP: ApprovalRegistry isolates approval creation, loading and verification
+- DIP: depends on abstractions (Protocol), not implementations
+- Singleton: a single instance manages the approval registry
 """
 
 from __future__ import annotations
 
-import os
-import subprocess
 from pathlib import Path
 
-from trama.services import (
-    APPROVALS_DIR,
-    BOT_AUTHOR_PATTERNS,
-    get_approval_registry,
-)
+from trama.services import APPROVALS_DIR, get_approval_registry
 
-# Exports for backward compatibility with tests
 __all__ = [
+    "APPROVALS_DIR",
+    "_approve_home_directory",
+    "_is_bot_author",
     "approval_path",
     "compute_document_hash",
     "latest_valid_approval",
     "record_approval",
     "verify_approvals",
-    "_is_bot_author",
-    "_approve_home_directory",
-    "_git_config_approver",
-    "APPROVALS_DIR",
 ]
 
 
 def _approve_home_directory(root: Path) -> Path:
-    """Raiz onde ficam as aprovações (``<root>/.trama/approvals``)."""
+    """Root directory holding the approvals (``<root>/.trama/approvals``)."""
     return root / APPROVALS_DIR
 
 
+def _is_bot_author(name: str, email: str) -> bool:
+    """Pure check (no git): True when the author looks like a bot/CI.
+
+    Patterns cover trama-ci, GitHub Actions runners and ``[bot]`` suffixes.
+    """
+    return get_approval_registry()._is_bot_author(name, email)
+
+
 def approval_path(root: Path, tipo: str, documento: str, em: str) -> Path:
-    """Caminho .trama/approvals/<tipo>-<slug-doc>-<data>.json."""
+    """Path .trama/approvals/<tipo>-<slug-doc>-<date>.json."""
     return get_approval_registry()._approval_path(root, tipo, documento, em)
 
 
 def compute_document_hash(doc_path: Path) -> str:
-    """SHA-256 do documento normalizado (LF, sem espaços no fim das linhas).
+    """SHA-256 of the normalized document (LF, no trailing spaces).
 
-    Bytes são lidos e os fins de linha normalizados explicitamente
-    (CRLF/CR → LF), para que CRLF e LF produzam o mesmo hash.
+    Bytes are read and line endings normalized explicitly
+    (CRLF/CR → LF), so that CRLF and LF produce the same hash.
     """
     return get_approval_registry().compute_document_hash(doc_path)
 
@@ -68,9 +68,9 @@ def record_approval(
     observacoes: str = "",
     em: str = "",
 ) -> Path:
-    """Grava uma nova aprovação calculando o hash do documento atual.
+    """Record a new approval, computing the hash of the current document.
 
-    Para plano (T-14), grava tarefa e escopo das tarefas no arquivo.
+    For plan (T-14), records task id and task scope in the file.
     """
     return get_approval_registry().record_approval(
         root=root,
@@ -83,67 +83,26 @@ def record_approval(
     )
 
 
-def _is_bot_author(name: str, email: str) -> bool:
-    """True se o autor do commit é bot/CI (padrões conhecidos).
-
-    Função pura: a classificação não admite aprovação criada por bot.
-    """
-    import re
-
-    who = f"{name} {email}".lower()
-    return any(re.search(p, who, re.IGNORECASE) for p in BOT_AUTHOR_PATTERNS)
-
-
-def _last_commit_author(root: Path, file_rel: Path) -> tuple[str, str] | None:
-    return get_approval_registry()._last_commit_author(root, file_rel)
-
-
 def latest_valid_approval(root: Path, tipo: str, doc_path: Path) -> dict | None:
-    """A mais recente aprovação de ``tipo`` cujo hash bate com o documento.
+    """The most recent ``tipo`` approval whose hash matches the document.
 
-    Cada aprovação é um arquivo novo; vale a mais recente cujo hash
-    bate com o documento atual. Sem aprovação válida, devolve None.
+    Each approval is a new file; the most recent one whose hash matches
+    the current document wins. With no valid approval, returns None.
     """
     return get_approval_registry().latest_valid_approval(root, tipo, doc_path)
 
 
 def verify_approvals(root: Path) -> list[str]:
-    """Conferência de CI: hash bate e autor do commit não é bot.
+    """CI check: hash matches and commit author is not a bot.
 
-    Devolve a lista de problemas (vazia = verde).
+    Returns the list of problems (empty = green).
     """
     return get_approval_registry().verify_approvals(root)
 
 
 def _git_config_approver(root: Path) -> str:
-    """Aprovador padrão: ``$TRAMA_APPROVED_BY`` > ``git config user.*``.
+    """Default approver: ``$TRAMA_APPROVED_BY`` > ``git config user.*``.
 
-    Usado quando ninguém especificou quem aprovou via --by.
+    Used when nobody specified who approved via --by.
     """
-    override = os.environ.get("TRAMA_APPROVED_BY", "").strip()
-    if override:
-        return override
-    name = email = ""
-    for key, var in (("user.name", "name"), ("user.email", "email")):
-        try:
-            result = subprocess.run(
-                ["git", "-C", str(root), "config", "--get", key],
-                capture_output=True,
-                text=True,
-                timeout=10,
-                check=False,
-            )
-        except (subprocess.SubprocessError, OSError):
-            continue
-        value = result.stdout.strip()
-        if var == "name":
-            name = value
-        else:
-            email = value
-    if name and email:
-        return f"{name} <{email}>"
-    if name:
-        return name
-    if email:
-        return email
-    return ""
+    return get_approval_registry()._git_config_approver(root)

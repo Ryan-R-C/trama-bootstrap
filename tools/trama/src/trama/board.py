@@ -1,16 +1,16 @@
-"""T-13: quadro Kanban (.trama/board.json).
+"""T-13: Kanban board (.trama/board.json).
 
-O cartão só se move pelo comando ``trama board move``, que confere a
-transição contra a tabela do roadmap: um passo por vez, para frente,
-nomeando a exigência que falta.
+A card only moves through the ``trama board move`` command, which checks
+the transition against the roadmap table: one step at a time, forward,
+naming the missing requirement.
 
-Refatorado para delegar para a camada de serviços (BoardManager Singleton),
-mantendo a API pública existente para compatibilidade com testes.
-Aplica os princípios SOLID:
-- SRP: BoardManager separa as operações do board
-- OCP: tabela de transições configurável via injção
-- DIP: depende de abstrações (Protocol), não de implementações
-- Singleton: única instância gerencia o estado
+Refactored to delegate to the service layer (BoardManager Singleton),
+keeping the existing public API for compatibility with tests.
+Applies SOLID principles:
+- SRP: BoardManager isolates board operations
+- OCP: transition table configurable via injection
+- DIP: depends on abstractions (Protocol), not implementations
+- Singleton: a single instance manages the board state
 """
 
 from __future__ import annotations
@@ -18,34 +18,32 @@ from __future__ import annotations
 from pathlib import Path
 
 from trama.contracts.board import Board, Card
+from trama.services import TRANSITIONS, BoardError, get_board_manager
 
-# Exporta BoardError para compatibilidade
-from trama.services import BoardError, get_board_manager
-
-# Tabela de transições (ordem das colunas = ordem do fluxo).
-# Mantida como constante módulo para compatibilidade com testes existentes.
-TRANSITIONS: dict[str, str] = {
-    "Ideias": "Briefing em docs/spec/00-briefing.md",
-    "Spec": "Aprovação válida da spec (portão 1)",
-    "Plano": "Aprovação válida do plano (portão 2)",
-    "Aprovado": "Branch criada com o ID da tarefa no nome",
-    "Fazendo": "`make check` verde e PR aberto",
-    "Revisão": "PR mesclado (portão 3)",
-}
+__all__ = [
+    "TRANSITIONS",
+    "BoardError",
+    "create_card",
+    "init_board",
+    "load_board",
+    "move_card",
+    "save_board",
+    "transition_requirements",
+]
 
 
 def load_board(path: Path) -> Board:
-    """Carrega o tabuleiro do caminho especificado."""
+    """Load the board from the given path."""
     return get_board_manager().load_board(path)
 
 
 def save_board(path: Path, board: Board) -> None:
-    """Salva o tabuleiro no caminho especificado."""
+    """Save the board to the given path."""
     get_board_manager().save_board(path, board)
 
 
 def init_board(path: Path) -> Board:
-    """Cria o quadro inicial (se não existir) com as 7 colunas."""
+    """Create the initial board (if missing) with the 7 columns."""
     return get_board_manager().init_board(path)
 
 
@@ -56,17 +54,17 @@ def create_card(
     rn: list[str] | None = None,
     branch: str = "",
 ) -> Card:
-    """Cria um cartão em Ideias (um por tarefa, regra ao montar o plano)."""
+    """Create a card in Ideas (one per task when assembling the plan)."""
     return get_board_manager().create_card(
         path=path, titulo=titulo, plano=plano, rn=rn, branch=branch
     )
 
 
 def move_card(path: Path, card_id: str, para: str) -> Card:
-    """Move o cartão um passo para a frente, ou recusa nomeando a exigência."""
+    """Move the card one step forward, or refuse naming the requirement."""
     return get_board_manager().move_card(path, card_id, para)
 
 
 def transition_requirements() -> dict[str, str]:
-    """Exigência de saída de cada coluna (tabela do roadmap)."""
+    """Requirement to leave each column (roadmap table)."""
     return dict(TRANSITIONS)

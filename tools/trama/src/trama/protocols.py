@@ -1,42 +1,47 @@
-"""Protocolos e interfaces para injeção de dependência (DIP — SOLID).
+"""Trama protocols (interfaces) — DIP: modules depend on abstractions.
 
-Define os contratos abstratos que os serviços concretos devem cumprir,
-permitindo que a CLI e as skills dependam de abstrações, não de implementações.
+ISP: one small, focused protocol per service.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Protocol
 
-from trama.contracts.board import Board
+from trama.contracts.board import Board, Card
 from trama.contracts.plan import Plan
 from trama.contracts.spec import Spec
 
 
-@runtime_checkable
 class PlanGenerator(Protocol):
-    """Interface para geração de planos a partir de specs aprovadas."""
+    """Generates a Plan from an approved Spec."""
 
     def generate(self, spec: Spec, plans_dir: Path, titulo: str = "") -> Plan:
-        """Gera um Plan válido a partir de um Spec aprovado."""
+        """Builds the plan for the next available number."""
         ...
 
 
-@runtime_checkable
-class BoardManager(Protocol):
-    """Interface para gerenciamento do quadro Kanban (Singleton)."""
+class SkeletonGenerator(Protocol):
+    """Generates the project skeleton file dictionary."""
+
+    def generate(self, spec: Spec, project_name: str = "MinhaAplicacao") -> dict:
+        """Returns {file_path: content}."""
+        ...
+
+
+class BoardManagerProtocol(Protocol):
+    """Kanban board operations."""
 
     def init_board(self, path: Path) -> Board:
-        """Cria ou carrega o quadro inicial em ``path``."""
+        """Creates the initial board at path (or loads the existing one)."""
         ...
 
     def load_board(self, path: Path) -> Board:
-        """Carrega o quadro de ``path``."""
+        """Reads the board from path."""
         ...
 
     def save_board(self, path: Path, board: Board) -> None:
-        """Persiste o quadro em ``path``."""
+        """Writes the board to path."""
         ...
 
     def create_card(
@@ -46,18 +51,17 @@ class BoardManager(Protocol):
         plano: str,
         rn: list[str] | None = None,
         branch: str = "",
-    ):
-        """Cria um cartão em Ideias."""
+    ) -> Card:
+        """Creates a card in the Ideas column with the next free id."""
         ...
 
-    def move_card(self, path: Path, card_id: str, para: str):
-        """Move um cartão um passo para a frente."""
+    def move_card(self, path: Path, card_id: str, para: str) -> Card:
+        """Moves card card_id to column `para` if allowed."""
         ...
 
 
-@runtime_checkable
-class ApprovalRegistry(Protocol):
-    """Interface para registro e verificação de aprovações (Singleton)."""
+class ApprovalRegistryProtocol(Protocol):
+    """Human approval records (spec, plan, PR)."""
 
     def record_approval(
         self,
@@ -69,28 +73,19 @@ class ApprovalRegistry(Protocol):
         observacoes: str = "",
         em: str = "",
     ) -> Path:
-        """Grava uma nova aprovação com hash do documento atual."""
+        """Stores the approval as JSON under .trama/approvals/."""
         ...
 
     def latest_valid_approval(
         self, root: Path, tipo: str, doc_path: Path
     ) -> dict | None:
-        """Devolve a aprovação mais recente válida para o documento."""
+        """Most recent valid approval (hash matches) or None."""
         ...
 
     def verify_approvals(self, root: Path) -> list[str]:
-        """Conferência de CI: devolve lista de problemas (vazia = verde)."""
+        """Lists problems in .trama/approvals/ (hash, bot, document)."""
         ...
 
     def compute_document_hash(self, doc_path: Path) -> str:
-        """SHA-256 normalizado do documento."""
-        ...
-
-
-@runtime_checkable
-class SkeletonGenerator(Protocol):
-    """Interface para geração de esqueleto de projeto (FastAPI-MVC)."""
-
-    def generate(self, spec: Spec, project_name: str = "MinhaAplicacao") -> dict:
-        """Devolve um dicionário {caminho: conteúdo} de arquivos."""
+        """SHA-256 of the normalized document (CRLF and trailing spaces ignored)."""
         ...

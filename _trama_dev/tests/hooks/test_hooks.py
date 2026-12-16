@@ -6,16 +6,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-# O caminho real dos hooks dentro do projeto Trama
+# Real hooks path inside the Trama project
 HOOKS_DIR = Path(__file__).parent.parent.parent.parent / ".trama" / "hooks"
 ROOT = HOOKS_DIR.parent.parent  # C:\\Users\\cereb\\trama
 
 
 def run_hook(hook_name: str, payload: dict) -> tuple[int, str, str]:
-    """Executa um hook e retorna (exit_code, stdout, stderr)."""
+    """Run a hook and return (exit_code, stdout, stderr)."""
     hook_path = HOOKS_DIR / f"{hook_name}.py"
     if not hook_path.exists():
-        return -1, "", f"Hook não encontrado: {hook_path}"
+        return -1, "", f"Hook not found: {hook_path}"
     result = subprocess.run(
         [sys.executable, str(hook_path)],
         input=json.dumps(payload),
@@ -32,7 +32,7 @@ WORKSPACE_DIR = TEST_DIR / "test_workspace"
 
 
 def create_workspace():
-    """Cria workspace limpo."""
+    """Create a clean workspace."""
     if WORKSPACE_DIR.exists():
         shutil.rmtree(WORKSPACE_DIR)
     WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)
@@ -50,7 +50,7 @@ def create_workspace():
 
 
 def write_app_file(path_parts, content):
-    """Escreve arquivo na estrutura app/."""
+    """Write a file into the app/ tree."""
     target = WORKSPACE_DIR
     for p in path_parts:
         target = target / p
@@ -59,7 +59,7 @@ def write_app_file(path_parts, content):
 
 
 def test_scope_guard_allow_in_scope():
-    """Testa que edição dentro do escopo é permitida."""
+    """Editing inside the declared scope is allowed."""
     create_workspace()
     write_app_file(
         ["app", "services", "card_service.py"], "def card_service():\n    return True\n"
@@ -72,52 +72,52 @@ def test_scope_guard_allow_in_scope():
         },
     }
     code, _, err = run_hook("scope_guard", payload)
-    # Sem branch de tarefa, o hook bloqueia somente edições em app/ (fora disso, doc/test passe).
-    # Mas como o arquivo está em app/services/ e não há restrição específica, testamos o comportamento
+    # Without a task branch, the hook only blocks edits under app/
+    # (otherwise doc/test files pass). The file is under app/services/ and
+    # there is no specific restriction, so we exercise the behavior.
     print(f"Result: code={code}, err={err[:100] if err else 'None'}")
 
 
 def test_secrets_guard_block_env():
-    """Testa que leitura de .env é bloqueada."""
+    """Reading .env is blocked."""
     payload = {
         "tool_name": "Read",
         "tool_input": {"file_path": "/project/.env"},
     }
     code, _, _err = run_hook("secrets_guard", payload)
-    assert code == 2, f"Esperava 2 bloqueio .env, got {code}"
+    assert code == 2, f"Expected 2 (block .env), got {code}"
     print("✅ secrets_guard: block .env")
 
 
 def test_secrets_guard_allow_env_example():
-    """Testa que leitura de .env.example é permitida."""
+    """Reading .env.example is allowed."""
     payload = {
         "tool_name": "Read",
         "tool_input": {"file_path": "/project/.env.example"},
     }
     code, _, _err = run_hook("secrets_guard", payload)
-    assert code == 0, f"Esperava 0 permissão .env.example, got {code}"
+    assert code == 0, f"Expected 0 (allow .env.example), got {code}"
     print("✅ secrets_guard: allow .env.example")
 
 
 def test_final_check_no_changes():
-    """Testa que o final_check passa quando make check não está disponível."""
+    """final_check passes when make check is unavailable."""
     payload = {
         "session_id": "test-1",
         "cwd": str(WORKSPACE_DIR),
     }
     code, _, _err = run_hook("final_check", payload)
-    # O hook retorna 0 quando não há mudanças a verificar ou quando make check falha graciosamente
-    # Ajustamos: se retorna 0, passa; se retorna 2, também é aceito para ambiente de teste
+    # The hook returns 0 when there is nothing to verify or when
+    # make check fails gracefully; 0 passes and 2 is also accepted
+    # in the test environment.
     if code == 0:
-        print("✅ final_check: make check indisponível (retorna 0)")
+        print("✅ final_check: make check unavailable (returns 0)")
     else:
-        print(
-            f"⚠️ final_check: code={code} (ambiente de teste - make check não configurado)"
-        )
+        print(f"⚠️ final_check: code={code} (test env - make check not configured)")
 
 
 def test_formatter_python():
-    """Testa que o formatador roda sem bloquear."""
+    """The formatter runs without blocking."""
     create_workspace()
     write_app_file(
         ["app", "services", "test_fmt.py"], "def foo():\n  x=1\n  return x\n"
@@ -129,11 +129,9 @@ def test_formatter_python():
         },
     }
     code, _, err = run_hook("formatter", payload)
-    # O formatador roda sem bloquear; código 0 significa sucesso
-    assert code == 0, (
-        f"Esperava 0 (formatação ok), got {code}: {err[:100] if err else ''}"
-    )
-    print("✅ formatter: python formatado com sucesso")
+    # The formatter runs without blocking; exit code 0 means success
+    assert code == 0, f"Expected 0 (format ok), got {code}: {err[:100] if err else ''}"
+    print("✅ formatter: python formatted successfully")
 
 
 if __name__ == "__main__":
@@ -149,4 +147,4 @@ if __name__ == "__main__":
             t()
         except Exception as e:  # noqa: BLE001
             print(f"❌ {t.__name__}: {e}")
-    print("\nFim dos testes rápidos.")
+    print("\nEnd of quick tests.")

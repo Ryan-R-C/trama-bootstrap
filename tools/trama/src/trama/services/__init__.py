@@ -1,25 +1,41 @@
-"""Camada de serviços do Trama — implementação dos protocolos SOLID."""
+"""Trama service layer — SOLID implementations of the protocols.
+
+Applies SOLID principles via a service layer with the Singleton pattern
+and Protocol interfaces (DIP):
+
+- SRP: each service has a single responsibility
+- OCP: behavior is extended through new protocol implementations
+- LSP: protocol implementations are substitutable
+- ISP: small, focused protocols
+- DIP: modules depend on abstractions (Protocol), not implementations
+- Singleton: a single instance manages each service's state
+"""
 
 from __future__ import annotations
 
+import datetime as _dt
 import hashlib
+import json
+import os
 import re
+import subprocess
 from pathlib import Path
 from typing import Final
 
+from trama.cli_helpers import load_plan_document
+from trama.contracts.approval import Approval, EscopoTarefa
 from trama.contracts.board import Board, Card
 from trama.contracts.plan import Plan, Task
 from trama.contracts.spec import RegraNegocio, Spec
-
 from trama.protocols import (
-    ApprovalRegistry,
-    BoardManager,
+    ApprovalRegistryProtocol,
+    BoardManagerProtocol,
     PlanGenerator,
     SkeletonGenerator,
 )
 
 # ---------------------------------------------------------------------------
-# Constantes de configuração (facilmente substituíveis por injeção)
+# Configuration constants (easily replaced via injection)
 # ---------------------------------------------------------------------------
 
 MAX_ARQUIVOS_POR_TAREFA: Final[int] = 5
@@ -42,6 +58,7 @@ ARQUIVOS_POR_CAMADA: Final[dict[str, list[str]]] = {
     "view": ["app/templates/{slug}.html"],
 }
 
+# Roadmap table: requirement to leave each column (data, mirrors the spec)
 TRANSITIONS: Final[dict[str, str]] = {
     "Ideias": "Briefing em docs/spec/00-briefing.md",
     "Spec": "Aprovação válida da spec (portão 1)",
@@ -53,7 +70,7 @@ TRANSITIONS: Final[dict[str, str]] = {
 
 APPROVALS_DIR: Final = Path(".trama") / "approvals"
 
-# Padrões de autor de commit de bot/CI
+# Bot/CI commit author patterns
 BOT_AUTHOR_PATTERNS: Final[list[str]] = [
     r"trama[-_ ]?ci",
     r"github\[(actions|runner)\]",
@@ -64,13 +81,17 @@ BOT_AUTHOR_PATTERNS: Final[list[str]] = [
 ]
 
 
+class BoardError(ValueError):
+    """Rejected transition: the message names the missing requirement."""
+
+
 # ===========================================================================
-# Plan Service — SRP: cada classe tem uma responsabilidade única
+# Plan Service — SRP: each class has a single responsibility
 # ===========================================================================
 
 
 class PlanNumberService:
-    """Calcula o próximo número de plano com base nos planos existentes."""
+    """Computes the next plan number from existing plans."""
 
     def next(self, plans_dir: Path) -> int:
         if not plans_dir.exists():
@@ -84,7 +105,7 @@ class PlanNumberService:
 
 
 class TaskFactory:
-    """Cria objetos Task a partir de regras de negócio (SRP)."""
+    """Creates Task objects from business rules (SRP)."""
 
     def create(
         self,
@@ -94,9 +115,9 @@ class TaskFactory:
         camada: str,
     ) -> Task:
         slug = self._slug(rn.id, rn.regra)
-        arquivos = [
-            a.format(slug=slug) for a in ARQUIVOS_POR_CAMADA[camada]
-        ][:MAX_ARQUIVOS_POR_TAREFA]
+        arquivos = [a.format(slug=slug) for a in ARQUIVOS_POR_CAMADA[camada]][
+            :MAX_ARQUIVOS_POR_TAREFA
+        ]
         return Task(
             id=f"T-{plan_num:03d}-{index}",
             titulo=rn.regra,
@@ -108,16 +129,16 @@ class TaskFactory:
 
     @staticmethod
     def _slug(rn_id: str, regra: str) -> str:
-        palavras = re.sub(r"[^a-z0-9\s]", "", regra.lower()).split()[:4]
-        slug = re.sub(r"[^a-z0-9]+", "-", "_".join(palavras)).strip("-")
+        words = re.sub(r"[^a-z0-9\s]", "", regra.lower()).split()[:4]
+        slug = re.sub(r"[^a-z0-9]+", "-", "_".join(words)).strip("-")
         return slug or rn_id.lower()
 
 
 class PlanBuilder:
-    """Constrói um Plan a partir de um Spec aprovado (SRP).
+    """Builds a Plan from an approved Spec (SRP).
 
-    Coordena: validação de objetivos, numeração, geração de tarefas,
-    computação do hash do spec e montagem do Plan.
+    Coordinates: objective validation, numbering, task generation,
+    spec hashing and Plan assembly.
     """
 
     def __init__(
@@ -132,72 +153,78 @@ class PlanBuilder:
         if not spec.objetivos:
             raise ValueError("objetivos must contain at least one item")
 
-        numero = self._plan_number.next(plans_dir)
+        number = self._plan_number.next(plans_dir)
         spec_hash = self._sha256_documento(spec.model_dump_json())
 
-        tarefas: list[Task] = []
+        tasks: list[Task] = []
         for i, rn in enumerate(spec.regras, 1):
             camada = CAMADAS[min(i - 1, len(CAMADAS) - 1)]
-            tarefas.append(
-                self._task_factory.create(numero, i, rn, camada)
-            )
+            tasks.append(self._task_factory.create(number, i, rn, camada))
 
         return Plan(
-            id=f"{numero:03d}",
+            id=f"{number:03d}",
             titulo=titulo or spec.objetivos[0],
             spec_sha256=spec_hash,
             rn=[rn.id for rn in spec.regras],
-            tarefas=tarefas,
+            tarefas=tasks,
             riscos=[],
         )
 
     @staticmethod
-    def _sha256_documento(texto: str) -> str:
-        normalized = "\n".join(line.rstrip() for line in texto.splitlines())
+    def _sha256_documento(text: str) -> str:
+        normalized = "\n".join(line.rstrip() for line in text.splitlines())
         return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
 class PlanService(PlanGenerator):
-    """Implementação concreta de PlanGenerator (Singleton-like via instância compartilhada)."""
+    """Concrete PlanGenerator implementation (Singleton).
 
-    _instance: "PlanService | None" = None
+    The __init__ guard prevents repeated calls from re-initializing state.
+    """
 
-    def __new__(cls) -> "PlanService":
+    _instance: PlanService | None = None
+
+    def __new__(cls):
         if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._builder = PlanBuilder()
+            instance: PlanService = super().__new__(cls)
+            cls._instance = instance
         return cls._instance
+
+    def __init__(self) -> None:
+        if getattr(self, "_initialized", False):
+            return
+        self._builder = PlanBuilder()
+        self._initialized = True
 
     def generate(self, spec: Spec, plans_dir: Path, titulo: str = "") -> Plan:
         return self._builder.build(spec, plans_dir, titulo)
 
 
 def get_plan_service() -> PlanService:
-    """Devolve a instância compartilhada do PlanService."""
+    """Returns the shared PlanService instance."""
     return PlanService()
 
 
 # ===========================================================================
-# Board Service — Singleton para gerenciamento do quadro Kanban
+# Board Service — Singleton for Kanban board management
 # ===========================================================================
 
 
-import datetime as _dt  # noqa: E402
+class BoardManager(BoardManagerProtocol):
+    """Kanban board manager implemented as a Singleton.
 
-
-class BoardManager(BoardManager):  # type: ignore[misc]  # implements protocol
-    """Gerenciador do quadro Kanban implementado como Singleton.
-
-    SRP: responsabilidade única por operações do quadro (init, load, save,
+    SRP: single responsibility over board operations (init, load, save,
     create_card, move_card).
-    OCP: a tabela de transições é configurável via construtor.
+    OCP: the transition table is configurable via the constructor.
     """
 
-    _instance: "BoardManager | None" = None
+    _instance: BoardManager | None = None
+    _initialized: bool = False
 
-    def __new__(cls, transitions: dict[str, str] | None = None) -> "BoardManager":
+    def __new__(cls, transitions: dict[str, str] | None = None):
         if cls._instance is None:
-            cls._instance = super().__new__(cls)
+            instance: BoardManager = super().__new__(cls)
+            cls._instance = instance
             cls._instance._initialized = False
         return cls._instance
 
@@ -207,11 +234,9 @@ class BoardManager(BoardManager):  # type: ignore[misc]  # implements protocol
         self._transitions = transitions or dict(TRANSITIONS)
         self._initialized = True
 
-    # --- Protocolo BoardManager ----------------------------------------------
+    # --- BoardManagerProtocol implementation -------------------------------
 
     def init_board(self, path: Path) -> Board:
-        from trama.contracts.board import Board
-
         if path.exists():
             return self.load_board(path)
 
@@ -244,7 +269,7 @@ class BoardManager(BoardManager):  # type: ignore[misc]  # implements protocol
         plano: str,
         rn: list[str] | None = None,
         branch: str = "",
-    ):
+    ) -> Card:
         board = self.load_board(path)
         card_id = self._next_card_id(board, plano)
         card = Card(
@@ -260,13 +285,11 @@ class BoardManager(BoardManager):  # type: ignore[misc]  # implements protocol
         self.save_board(path, board)
         return card
 
-    def move_card(self, path: Path, card_id: str, para: str):
+    def move_card(self, path: Path, card_id: str, para: str) -> Card:
         board = self.load_board(path)
         card = next((c for c in board.cartoes if c.id == card_id), None)
         if card is None:
-            raise BoardError(
-                f"cartão {card_id} não encontrado no quadro {path}"
-            )
+            raise BoardError(f"cartão {card_id} não encontrado no quadro {path}")
         if para not in board.colunas:
             raise BoardError(
                 f"coluna '{para}' não existe; colunas válidas: "
@@ -275,22 +298,18 @@ class BoardManager(BoardManager):  # type: ignore[misc]  # implements protocol
         origem = card.coluna
         idx = board.colunas.index(origem)
         if idx + 1 >= len(board.colunas) or board.colunas[idx + 1] != para:
-            exigencia = self._transitions.get(origem, "transição não permitida")
-            prox = (
-                board.colunas[idx + 1]
-                if idx + 1 < len(board.colunas)
-                else "-"
-            )
+            requirement = self._transitions.get(origem, "transição não permitida")
+            nxt = board.colunas[idx + 1] if idx + 1 < len(board.colunas) else "-"
             raise BoardError(
-                f"transição {origem} → {para} recusada: falta {exigencia}; "
-                f"mova para '{prox}' primeiro"
+                f"transição {origem} → {para} recusada: falta {requirement}; "
+                f"mova para '{nxt}' primeiro"
             )
         card.coluna = para
         card.atualizado_em = self._now()
         self.save_board(path, board)
         return card
 
-    # --- Helpers -------------------------------------------------------------
+    # --- Helpers -----------------------------------------------------------
 
     @staticmethod
     def _now() -> str:
@@ -310,32 +329,29 @@ class BoardManager(BoardManager):  # type: ignore[misc]  # implements protocol
 
 
 def get_board_manager() -> BoardManager:
-    """Devolve a instância Singleton do BoardManager."""
+    """Returns the BoardManager Singleton instance."""
     return BoardManager()
 
 
 # ===========================================================================
-# Approval Service — Singleton para registro de aprovações
+# Approval Service — Singleton for approval records
 # ===========================================================================
 
 
-import json  # noqa: E402
-import os  # noqa: E402
-import subprocess  # noqa: E402
-import re as _re  # noqa: E402
+class ApprovalRegistry(ApprovalRegistryProtocol):
+    """Approval registry implemented as a Singleton.
 
-
-class ApprovalRegistry(ApprovalRegistry):  # type: ignore[misc]  # implements protocol
-    """Registro de aprovações implementado como Singleton.
-
-    SRP: responsabilidade única por criar, carregar e verificar aprovações.
+    SRP: single responsibility over creating, loading and verifying
+    approvals.
     """
 
-    _instance: "ApprovalRegistry | None" = None
+    _instance: ApprovalRegistry | None = None
+    _initialized: bool = False
 
-    def __new__(cls) -> "ApprovalRegistry":
+    def __new__(cls):
         if cls._instance is None:
-            cls._instance = super().__new__(cls)
+            instance: ApprovalRegistry = super().__new__(cls)
+            cls._instance = instance
             cls._instance._initialized = False
         return cls._instance
 
@@ -344,7 +360,7 @@ class ApprovalRegistry(ApprovalRegistry):  # type: ignore[misc]  # implements pr
             return
         self._initialized = True
 
-    # --- Protocolo ApprovalRegistry ------------------------------------------
+    # --- ApprovalRegistryProtocol implementation ----------------------------
 
     def record_approval(
         self,
@@ -356,18 +372,14 @@ class ApprovalRegistry(ApprovalRegistry):  # type: ignore[misc]  # implements pr
         observacoes: str = "",
         em: str = "",
     ) -> Path:
-        from trama.contracts.approval import Approval, EscopoTarefa
-
-        from trama.cli_helpers import load_plan_document
-
         doc_path = root / documento
-        agora = em or _dt.datetime.now(_dt.UTC).astimezone().isoformat(timespec="seconds")
+        now = em or _dt.datetime.now(_dt.UTC).astimezone().isoformat(timespec="seconds")
 
-        tarefa = ""
+        task_id = ""
         escopo_tarefas: list[EscopoTarefa] = []
         if tipo == "plano" and doc_path.exists():
-            plano = load_plan_document(doc_path)
-            for task in plano.get("tarefas", []) or []:
+            plan = load_plan_document(doc_path)
+            for task in plan.get("tarefas", []) or []:
                 if isinstance(task, dict):
                     escopo_tarefas.append(
                         EscopoTarefa(
@@ -376,7 +388,7 @@ class ApprovalRegistry(ApprovalRegistry):  # type: ignore[misc]  # implements pr
                         )
                     )
             if escopo_tarefas:
-                tarefa = escopo_tarefas[0].id
+                task_id = escopo_tarefas[0].id
 
         approval = Approval(
             versao=1,
@@ -384,10 +396,10 @@ class ApprovalRegistry(ApprovalRegistry):  # type: ignore[misc]  # implements pr
             documento=documento,
             sha256=self.compute_document_hash(doc_path),
             aprovado_por=aprovado_por,
-            em=agora,
+            em=now,
             origem=origem,
             observacoes=observacoes,
-            tarefa=tarefa,
+            tarefa=task_id,
             escopo_tarefas=escopo_tarefas,
         )
         path = self._approval_path(root, tipo, documento, approval.em)
@@ -401,14 +413,14 @@ class ApprovalRegistry(ApprovalRegistry):  # type: ignore[misc]  # implements pr
         approvals_dir = root / APPROVALS_DIR
         if not approvals_dir.exists():
             return None
-        documento_rel = doc_path.relative_to(root).as_posix()
+        document_rel = doc_path.relative_to(root).as_posix()
         candidates: list[tuple[str, dict, Path]] = []
         for file in approvals_dir.glob(f"{tipo}-*.json"):
             try:
                 data = json.loads(file.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
-            if data.get("tipo") != tipo or data.get("documento") != documento_rel:
+            if data.get("tipo") != tipo or data.get("documento") != document_rel:
                 continue
             candidates.append((data.get("em", ""), data, file))
         candidates.sort(key=lambda item: item[0], reverse=True)
@@ -425,8 +437,6 @@ class ApprovalRegistry(ApprovalRegistry):  # type: ignore[misc]  # implements pr
         for file in sorted(approvals_dir.glob("*.json")):
             try:
                 data = json.loads(file.read_text(encoding="utf-8"))
-                from trama.contracts.approval import Approval
-
                 Approval(**data)
             except (OSError, ValueError) as e:
                 problems.append(f"{file.name}: arquivo inválido ({e})")
@@ -457,13 +467,13 @@ class ApprovalRegistry(ApprovalRegistry):  # type: ignore[misc]  # implements pr
         normalized = "\n".join(line.rstrip() for line in raw.splitlines())
         return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
-    # --- Helpers -------------------------------------------------------------
+    # --- Helpers ------------------------------------------------------------
 
     def _approval_path(self, root: Path, tipo: str, documento: str, em: str) -> Path:
-        dia = em[:10]
+        day = em[:10]
         stem = Path(documento).stem
-        slug = _re.sub(r"[^A-Za-z0-9_-]+", "-", stem).strip("-") or "doc"
-        return root / APPROVALS_DIR / f"{tipo}-{slug}-{dia}.json"
+        slug = re.sub(r"[^A-Za-z0-9_-]+", "-", stem).strip("-") or "doc"
+        return root / APPROVALS_DIR / f"{tipo}-{slug}-{day}.json"
 
     def _git_config_approver(self, root: Path) -> str:
         override = os.environ.get("TRAMA_APPROVED_BY", "").strip()
@@ -496,13 +506,9 @@ class ApprovalRegistry(ApprovalRegistry):  # type: ignore[misc]  # implements pr
 
     def _is_bot_author(self, name: str, email: str) -> bool:
         who = f"{name} {email}".lower()
-        return any(
-            _re.search(p, who, _re.IGNORECASE) for p in BOT_AUTHOR_PATTERNS
-        )
+        return any(re.search(p, who, re.IGNORECASE) for p in BOT_AUTHOR_PATTERNS)
 
-    def _last_commit_author(
-        self, root: Path, file_rel: Path
-    ) -> tuple[str, str] | None:
+    def _last_commit_author(self, root: Path, file_rel: Path) -> tuple[str, str] | None:
         try:
             result = subprocess.run(
                 [
@@ -530,27 +536,35 @@ class ApprovalRegistry(ApprovalRegistry):  # type: ignore[misc]  # implements pr
 
 
 def get_approval_registry() -> ApprovalRegistry:
-    """Devolve a instância Singleton do ApprovalRegistry."""
+    """Returns the ApprovalRegistry Singleton instance."""
     return ApprovalRegistry()
 
 
 # ===========================================================================
-# Skeleton Service — geração de esqueleto FastAPI-MVC
+# Skeleton Service — FastAPI-MVC skeleton generation (Singleton)
 # ===========================================================================
 
 
 class SkeletonService(SkeletonGenerator):
-    """Gera o dicionário de arquivos do esqueleto FastAPI-MVC."""
+    """Generates the FastAPI-MVC skeleton file dictionary (Singleton)."""
+
+    _instance: SkeletonService | None = None
+
+    def __new__(cls):
+        if cls._instance is None:
+            instance: SkeletonService = super().__new__(cls)
+            cls._instance = instance
+        return cls._instance
 
     def generate(self, spec: Spec, project_name: str = "MinhaAplicacao") -> dict:
         pkg_name = project_name.lower().replace(" ", "_")
         files: dict[str, str] = {}
 
         files[f"src/{pkg_name}/main.py"] = (
-            f"from fastapi import FastAPI\n\n"
+            "from fastapi import FastAPI\n\n"
             f'app = FastAPI(title="{project_name}")\n\n'
-            f'@app.get("/")\n'
-            f"def read_root():\n"
+            '@app.get("/")\n'
+            "def read_root():\n"
             f'    return {{"message": "Bem-vindo ao {project_name}"}}\n'
         )
 
@@ -570,11 +584,5 @@ class SkeletonService(SkeletonGenerator):
 
 
 def get_skeleton_service() -> SkeletonService:
-    """Devolve uma instância do SkeletonService."""
+    """Returns the SkeletonService Singleton instance."""
     return SkeletonService()
-
-
-# Exceção para compatibilidade com board.py existente
-class BoardError(ValueError):
-    """Transição recusada: mensagem nomeia a exigência que falta."""
-    pass
