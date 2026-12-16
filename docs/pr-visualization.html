@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trama PR Visualization</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: var(--foreground, #e2e8f0);
+            min-height: 100vh;
+            padding: 2rem;
+        }
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            background: linear-gradient(90deg, #3b82f6, #8b5cf6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        h2 {
+            font-size: 1.5rem;
+            margin-bottom: 1.5rem;
+            color: #94a3b8;
+        }
+        .pr-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .pr-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(100, 116, 139, 0.3);
+            border-radius: 12px;
+            padding: 1.5rem;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        .pr-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+        .pr-card.completed .status {
+            background: #22c55e;
+            color: white;
+        }
+        .pr-card h3 {
+            font-size: 1rem;
+            margin-bottom: 0.5rem;
+        }
+        .pr-id {
+            display: inline-block;
+            background: #3b82f6;
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-weight: bold;
+            font-size: 0.875rem;
+            margin-bottom: 0.75rem;
+        }
+        .status {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            margin-bottom: 1rem;
+        }
+        .pr-title {
+            font-size: 0.875rem;
+            color: #cbd5e1;
+            margin-bottom: 1rem;
+            line-height: 1.5;
+        }
+        .pr-branch {
+            font-family: 'Courier New', monospace;
+            font-size: 0.75rem;
+            color: #64748b;
+        }
+        .workflow {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .workflow-steps {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 1rem;
+            position: relative;
+        }
+        .workflow-steps::before {
+            content: '';
+            position: absolute;
+            top: 1.5rem;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: rgba(100, 116, 139, 0.3);
+        }
+        .step {
+            text-align: center;
+            flex: 1;
+            position: relative;
+        }
+        .step-circle {
+            width: 3rem;
+            height: 3rem;
+            background: #3b82f6;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 0.75rem;
+            font-weight: bold;
+            color: white;
+        }
+        .step-number {
+            font-size: 1.25rem;
+        }
+        .step-label {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .terminal-output {
+            background: #1e293b;
+            border-radius: 8px;
+            padding: 1rem;
+            font-family: 'Courier New', monospace;
+            font-size: 0.875rem;
+            margin-top: 1rem;
+            overflow-x: auto;
+        }
+        .terminal-line {
+            margin-bottom: 0.25rem;
+        }
+        .terminal-command {
+            color: #3b82f6;
+        }
+        .terminal-output-green {
+            color: #22c55e;
+        }
+        .terminal-output-blue {
+            color: #60a5fa;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📝 Trama PR Visualization</h1>
+        
+        <h2>Created Pull Requests</h2>
+        <div class="pr-grid">
+            <div class="pr-card completed">
+                <div class="pr-id">#2</div>
+                <div class="status">OPEN</div>
+                <div class="pr-title">Refatoração: tradução do código interno para inglês</div>
+                <div class="pr-branch">t-08-improvements</div>
+            </div>
+            <div class="pr-card completed">
+                <div class="pr-id">#3</div>
+                <div class="status">OPEN</div>
+                <div class="pr-title">Refatoração: traduzir skills restantes para inglês</div>
+                <div class="pr-branch">t-09-improvements</div>
+            </div>
+            <div class="pr-card completed">
+                <div class="pr-id">#4</div>
+                <div class="status">OPEN</div>
+                <div class="pr-title">Correção: bugs do CLI init e tradução para inglês</div>
+                <div class="pr-branch">t-10-improvements</div>
+            </div>
+            <div class="pr-card completed">
+                <div class="pr-id">#5</div>
+                <div class="status">OPEN</div>
+                <div class="pr-title">Feat: validação e docstring em inglês ao create_plan (T-11)</div>
+                <div class="pr-branch">t-11-improvements</div>
+            </div>
+        </div>
+
+        <h2>Approval Workflow</h2>
+        <div class="workflow">
+            <div class="workflow-steps">
+                <div class="step">
+                    <div class="step-circle step-number">1</div>
+                    <div class="step-label">Aprovar<br/>PR #2</div>
+                </div>
+                <div class="step">
+                    <div class="step-circle step-number">2</div>
+                    <div class="step-label">Merge<br/>PR #2</div>
+                </div>
+                <div class="step">
+                    <div class="step-circle step-number">3</div>
+                    <div class="step-label">Aprovar<br/>PR #3</div>
+                </div>
+                <div class="step">
+                    <div class="step-circle step-number">4</div>
+                    <div class="step-label">Merge<br/>PR #3</div>
+                </div>
+                <div class="step">
+                    <div class="step-circle step-number">5</div>
+                    <div class="step-label">Aprovar<br/>PR #4</div>
+                </div>
+                <div class="step">
+                    <div class="step-circle step-number">6</div>
+                    <div class="step-label">Merge<br/>PR #4</div>
+                </div>
+                <div class="step">
+                    <div class="step-circle step-number">7</div>
+                    <div class="step-label">Aprovar<br/>PR #5</div>
+                </div>
+                <div class="step">
+                    <div class="step-circle step-number">8</div>
+                    <div class="step-label">Merge<br/>PR #5</div>
+                </div>
+            </div>
+        </div>
+
+        <h2>GitHub CLI Commands</h2>
+        <div class="terminal-output">
+            <div class="terminal-line">
+                <span class="terminal-command">gh pr create</span> <span class="terminal-output-blue">--title</span> <span class="terminal-output">"refactor: translate internal code to English"</span> <span class="terminal-output-blue">--body</span> <span class="terminal-output">"Tradução do código..."</span> <span class="terminal-output-blue">--head</span> <span class="terminal-output">t-08-improvements</span>
+            </div>
+            <div class="terminal-line">
+                <span class="terminal-output-green">✓ Created PR #2 at https://github.com/Ryan-R-C/trama-bootstrap/pull/2</span>
+            </div>
+            <div class="terminal-line">
+                <span class="terminal-command">gh pr list --limit 10 --state open</span>
+            </div>
+            <div class="terminal-line">
+                <span class="terminal-output-green">5  feat: add validation...  t-11-improvements  OPEN</span>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

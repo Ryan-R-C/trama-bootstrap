@@ -3,17 +3,27 @@
 O cartão só se move pelo comando ``trama board move``, que confere a
 transição contra a tabela do roadmap: um passo por vez, para frente,
 nomeando a exigência que falta.
+
+Refatorado para delegar para a camada de serviços (BoardManager Singleton),
+mantendo a API pública existente para compatibilidade com testes.
+Aplica os princípios SOLID:
+- SRP: BoardManager separa as operações do board
+- OCP: tabela de transições configurável via injção
+- DIP: depende de abstrações (Protocol), não de implementações
+- Singleton: única instância gerencia o estado
 """
 
 from __future__ import annotations
 
-import datetime as _dt
-import re
 from pathlib import Path
 
 from trama.contracts.board import Board, Card
 
+# Exporta BoardError para compatibilidade
+from trama.services import BoardError, get_board_manager
+
 # Tabela de transições (ordem das colunas = ordem do fluxo).
+# Mantida como constante módulo para compatibilidade com testes existentes.
 TRANSITIONS: dict[str, str] = {
     "Ideias": "Briefing em docs/spec/00-briefing.md",
     "Spec": "Aprovação válida da spec (portão 1)",
@@ -24,54 +34,19 @@ TRANSITIONS: dict[str, str] = {
 }
 
 
-class BoardError(ValueError):
-    """Transição recusada: mensagem nomeia a exigência que falta."""
-
-
-def _now() -> str:
-    return _dt.datetime.now(_dt.UTC).astimezone().isoformat(timespec="seconds")
-
-
-def _next_card_id(board: Board, plano: str) -> str:
-    match = re.search(r"(\d{3})", Path(plano).stem)
-    prefix = f"T-{match.group(1)}" if match else "T-000"
-    n = 0
-    for card in board.cartoes:
-        if card.id.startswith(prefix):
-            tail = card.id.rsplit("-", 1)[-1]
-            if tail.isdigit():
-                n = max(n, int(tail))
-    return f"{prefix}-{n + 1}"
-
-
 def load_board(path: Path) -> Board:
-    return Board.model_validate_json(path.read_text(encoding="utf-8"))
+    """Carrega o tabuleiro do caminho especificado."""
+    return get_board_manager().load_board(path)
 
 
 def save_board(path: Path, board: Board) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(board.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    """Salva o tabuleiro no caminho especificado."""
+    get_board_manager().save_board(path, board)
 
 
 def init_board(path: Path) -> Board:
     """Cria o quadro inicial (se não existir) com as 7 colunas."""
-    if path.exists():
-        return load_board(path)
-    # Board exige ao menos um cartão (contrato); o quadro inicial recebe
-    # um cartão de boas-vindas que pode ser removido manualmente.
-    board = Board(
-        cartoes=[
-            Card(
-                id="T-000-1",
-                titulo="Boas-vindas — apague este cartão",
-                coluna="Ideias",
-                plano="docs/plans/000-boas-vindas.md",
-                atualizado_em=_now(),
-            )
-        ]
-    )
-    save_board(path, board)
-    return board
+    return get_board_manager().init_board(path)
 
 
 def create_card(
@@ -82,43 +57,14 @@ def create_card(
     branch: str = "",
 ) -> Card:
     """Cria um cartão em Ideias (um por tarefa, regra ao montar o plano)."""
-    board = load_board(path)
-    card = Card(
-        id=_next_card_id(board, plano),
-        titulo=titulo,
-        coluna="Ideias",
-        plano=plano,
-        rn=rn or [],
-        branch=branch,
-        atualizado_em=_now(),
+    return get_board_manager().create_card(
+        path=path, titulo=titulo, plano=plano, rn=rn, branch=branch
     )
-    board.cartoes.append(card)
-    save_board(path, board)
-    return card
 
 
 def move_card(path: Path, card_id: str, para: str) -> Card:
     """Move o cartão um passo para a frente, ou recusa nomeando a exigência."""
-    board = load_board(path)
-    card = next((c for c in board.cartoes if c.id == card_id), None)
-    if card is None:
-        raise BoardError(f"cartão {card_id} não encontrado no quadro {path}")
-    if para not in board.colunas:
-        raise BoardError(
-            f"coluna '{para}' não existe; colunas válidas: {', '.join(board.colunas)}"
-        )
-    origem = card.coluna
-    idx = board.colunas.index(origem)
-    if idx + 1 >= len(board.colunas) or board.colunas[idx + 1] != para:
-        exigencia = TRANSITIONS.get(origem, "transição não permitida")
-        raise BoardError(
-            f"transição {origem} → {para} recusada: falta {exigencia}; "
-            f"mova para '{board.colunas[idx + 1] if idx + 1 < len(board.colunas) else '-'}' primeiro"
-        )
-    card.coluna = para
-    card.atualizado_em = _now()
-    save_board(path, board)
-    return card
+    return get_board_manager().move_card(path, card_id, para)
 
 
 def transition_requirements() -> dict[str, str]:

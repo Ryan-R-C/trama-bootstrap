@@ -4,6 +4,10 @@ Um plano nasce do spec aprovado: o hash do spec vai para o frontmatter,
 cada RN vira uma tarefa de uma única camada com até 5 arquivos (glob
 aceito) e um nome de teste por RN. O corpo explica o contexto em até
 uma página; a lista ``arquivos`` é o que o hook de escopo libera.
+
+Este módulo mantém a API pública existente (funções de nível de módulo)
+delegando para a camada de serviços em ``trama.services``, que implementa
+os princípios SOLID (SRP, OCP, DIP, Singleton).
 """
 
 from __future__ import annotations
@@ -12,13 +16,19 @@ import hashlib
 import re
 from pathlib import Path
 
-from trama.contracts.plan import Plan, Task
+from trama.contracts.plan import Plan
 from trama.contracts.spec import Spec
+
+from trama.services import (
+    PlanNumberService,
+    PlanBuilder,
+    TaskFactory,
+    get_plan_service,
+)
 
 MAX_ARQUIVOS_POR_TAREFA = 5
 CAMADAS = ["model", "repository", "service", "controller", "view"]
 
-# Molde de arquivos por camada (convenção fastapi-mvc do roadmap).
 ARQUIVOS_POR_CAMADA = {
     "model": ["app/models/{slug}.py", "tests/models/test_{slug}.py"],
     "repository": ["app/repositories/{slug}_repository.py"],
@@ -33,14 +43,7 @@ ARQUIVOS_POR_CAMADA = {
 
 def next_plan_number(plans_dir: Path) -> int:
     """Próximo número NNN com base nos planos existentes (001-vira-002)."""
-    if not plans_dir.exists():
-        return 1
-    highest = 0
-    for path in plans_dir.glob("*.md"):
-        match = re.match(r"^(\d{1,3})-", path.name)
-        if match:
-            highest = max(highest, int(match.group(1)))
-    return highest + 1
+    return PlanNumberService().next(plans_dir)
 
 
 def _slugify(text: str) -> str:
@@ -60,39 +63,14 @@ def _slug_da_regra(rn_id: str, regra: str) -> str:
 
 
 def create_plan(spec: Spec, plans_dir: Path, titulo: str = "") -> Plan:
-    """Gera um Plan válido a partir de um Spec aprovado.
+    """Generate a valid Plan from an approved Spec (T-11).
 
-    Uma tarefa por regra de negócio, na primeira camada cujo molde cabe
-    no limite de arquivos; o hash do spec vem do JSON canônico (o mesmo
-    que ``trama validate`` usaria).
+    Delegates to :class:`trama.services.PlanService` (Singleton).
+
+    Raises:
+        ValueError: If the spec has no objectives.
     """
-    numero = next_plan_number(plans_dir)
-    spec_hash = _sha256_documento(spec.model_dump_json())
-
-    tarefas: list[Task] = []
-    for i, rn in enumerate(spec.regras, 1):
-        camada = CAMADAS[min(i - 1, len(CAMADAS) - 1)]
-        slug = _slug_da_regra(rn.id, rn.regra)
-        arquivos = [a.format(slug=slug) for a in ARQUIVOS_POR_CAMADA[camada]]
-        tarefas.append(
-            Task(
-                id=f"T-{numero:03d}-{i}",
-                titulo=rn.regra,
-                camada=camada,
-                arquivos=arquivos[:MAX_ARQUIVOS_POR_TAREFA],
-                aceite=[rn.exemplo],
-                testes=[rn.teste_esperado],
-            )
-        )
-
-    return Plan(
-        id=f"{numero:03d}",
-        titulo=titulo or spec.objetivos[0],
-        spec_sha256=spec_hash,
-        rn=[rn.id for rn in spec.regras],
-        tarefas=tarefas,
-        riscos=[],
-    )
+    return get_plan_service().generate(spec, plans_dir, titulo)
 
 
 def render_plan_markdown(plan: Plan, contexto: str = "") -> str:
