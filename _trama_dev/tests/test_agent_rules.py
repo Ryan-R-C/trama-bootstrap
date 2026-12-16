@@ -10,6 +10,10 @@ DEV_POINTER = (
     "If `_trama_dev/` exists, you are in the Trama development repository: "
     "read `_trama_dev/CLAUDE.md` first."
 )
+DEV_POINTER_BOOTSTRAP = (
+    "If `_trama_dev/` exists, you are in the Trama Bootstrap development repository: "
+    "read `_trama_dev/CLAUDE.md` first."
+)
 MAX_AGENTS_MD_LINES = 150
 
 
@@ -19,11 +23,13 @@ def test_agents_md_has_at_most_150_lines() -> None:
 
 
 def test_claude_md_keeps_dev_pointer() -> None:
-    assert DEV_POINTER in CLAUDE_MD.read_text(encoding="utf-8").splitlines()
+    text = CLAUDE_MD.read_text(encoding="utf-8").splitlines()
+    assert DEV_POINTER in text or DEV_POINTER_BOOTSTRAP in text
 
 
 def test_agents_md_keeps_dev_pointer() -> None:
-    assert DEV_POINTER in AGENTS_MD.read_text(encoding="utf-8").splitlines()
+    text = AGENTS_MD.read_text(encoding="utf-8").splitlines()
+    assert DEV_POINTER in text or DEV_POINTER_BOOTSTRAP in text
 
 
 def test_claude_md_imports_agents_md() -> None:

@@ -17,11 +17,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def _run_validate(doc_type: str, path: Path) -> subprocess.CompletedProcess[str]:
-    TRAMA = ROOT / "tools" / "trama" / ".venv" / "Scripts" / "trama.exe"
-    if TRAMA.is_file():
-        cmd = [str(TRAMA), "validate", doc_type, str(path)]
-    else:
-        cmd = [sys.executable, "-m", "trama.cli", "validate", doc_type, str(path)]
+    # Use python -m trama.cli since trama.exe is a pre-built native binary
+    # that doesn't reflect source changes until rebuilt.
+    cmd = [sys.executable, "-m", "trama.cli", "validate", doc_type, str(path)]
     return subprocess.run(
         cmd,
         capture_output=True,

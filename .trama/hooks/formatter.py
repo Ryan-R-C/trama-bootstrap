@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Hook: Formatador (PostToolUse para Edit|Write).
+"""Hook: formatter - PostToolUse for Edit|Write.
 
-Este hook formata automaticamente arquivos apos edicao:
+This hook automatically formats files after editing:
 - Python: ruff format + ruff check --fix
 - TypeScript/JavaScript: prettier --write
 
-Ele NAO bloqueia - apenas formata e avisa se houver erro.
-Entrada: JSON via stdin com tool_name, tool_input, cwd, session_id.
-Saida: exit code 0 (sempre).
+It does NOT block - only formats and warns if there's an error.
+Input: JSON via stdin with tool_name, tool_input, cwd, session_id.
+Output: exit code 0 (always).
 """
 
 import json
@@ -18,10 +18,9 @@ from pathlib import Path
 
 
 def run_command(cmd: list, cwd: str, file_path: str) -> tuple[int, str, str]:
-    """Executa comando e retorna (exit_code, stdout, stderr)."""
+    """Execute command and return (exit_code, stdout, stderr)."""
     try:
-        result = subprocess.run(
-            cmd,
+        result = subprocess.run(cmd, check=False,
             cwd=cwd,
             capture_output=True,
             text=True,
@@ -29,13 +28,13 @@ def run_command(cmd: list, cwd: str, file_path: str) -> tuple[int, str, str]:
         )
         return result.returncode, result.stdout, result.stderr
     except subprocess.TimeoutExpired:
-        return -1, "", f"Timeout executando {' '.join(cmd)}"
+        return -1, "", f"Timeout executing {' '.join(cmd)}"
     except Exception as e:
         return -1, "", str(e)
 
 
 def format_python(file_path: str, cwd: str) -> bool:
-    """Formata arquivo Python com ruff."""
+    """Format Python file with ruff."""
     full_path = Path(cwd) / file_path
     if not full_path.exists():
         return True
@@ -43,54 +42,54 @@ def format_python(file_path: str, cwd: str) -> bool:
     # ruff format
     code, _, err = run_command(["uv", "run", "ruff", "format", str(full_path)], cwd, file_path)
     if code != 0:
-        print(f"⚠️  Formatador: ruff format falhou em {file_path}: {err}", file=sys.stderr)
+        print(f"⚠️  Formatter: ruff format failed in {file_path}: {err}", file=sys.stderr)
         return False
 
     # ruff check --fix
     code, _, err = run_command(["uv", "run", "ruff", "check", "--fix", str(full_path)], cwd, file_path)
     if code != 0:
-        print(f"⚠️  Formatador: ruff check --fix falhou em {file_path}: {err}", file=sys.stderr)
+        print(f"⚠️  Formatter: ruff check --fix failed in {file_path}: {err}", file=sys.stderr)
         return False
 
     return True
 
 
 def format_typescript(file_path: str, cwd: str) -> bool:
-    """Formata arquivo TypeScript/JavaScript com prettier."""
+    """Format TypeScript/JavaScript file with prettier."""
     full_path = Path(cwd) / file_path
     if not full_path.exists():
         return True
 
-    # Verificar se prettier esta disponivel
+    # Check if prettier is available
     code, _, _ = run_command(["npx", "--version"], cwd, file_path)
     if code != 0:
-        # npx nao disponivel, tentar prettier direto
+        # npx not available, try prettier directly
         code, _, _ = run_command(["prettier", "--version"], cwd, file_path)
         if code != 0:
-            return True  # prettier nao instalado, pular
+            return True  # prettier not installed, skip
 
     cmd = ["npx", "prettier", "--write", str(full_path)]
     code, _, err = run_command(cmd, cwd, file_path)
     if code != 0:
-        print(f"⚠️  Formatador: prettier falhou em {file_path}: {err}", file=sys.stderr)
+        print(f"⚠️  Formatter: prettier failed in {file_path}: {err}", file=sys.stderr)
         return False
 
     return True
 
 
 def main():
-    # Ler JSON do stdin
+    # Read JSON from stdin
     try:
         input_data = json.load(sys.stdin)
     except json.JSONDecodeError:
-        # JSON invalido, nao bloquear
+        # Invalid JSON, don't block
         sys.exit(0)
 
     tool_name = input_data.get("tool_name", "")
     tool_input = input_data.get("tool_input", {})
     cwd = input_data.get("cwd", os.getcwd())
 
-    # So processar Edit e Write
+    # Only process Edit and Write
     if tool_name not in ("Edit", "Write"):
         sys.exit(0)
 
@@ -98,13 +97,13 @@ def main():
     if not file_path:
         sys.exit(0)
 
-    # Converter para caminho relativo
+    # Convert to relative path
     try:
         file_path = str(Path(file_path).relative_to(Path(cwd)))
     except ValueError:
         sys.exit(0)
 
-    # Determinar formatador pela extensao
+    # Determine formatter by extension
     ext = Path(file_path).suffix.lower()
 
     if ext == ".py":
@@ -112,7 +111,7 @@ def main():
     elif ext in (".ts", ".tsx", ".js", ".jsx", ".json", ".css", ".scss", ".html", ".md", ".yaml", ".yml"):
         format_typescript(file_path, cwd)
 
-    # Sempre sair com 0 (nao bloquear)
+    # Always exit with 0 (don't block)
     sys.exit(0)
 
 
