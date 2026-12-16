@@ -1,8 +1,39 @@
-# Trama
+# Trama Bootstrap
 
 Trama is an open-source base repository of agent skills, subagents, hooks and text templates that takes a conversation or a task description to an approved pull request. Nothing becomes code before three recorded human approvals: the spec, the plan and the pull request.
 
-> **Status:** early development. The skills, the hooks and the `trama` CLI do not exist yet.
+## Hermes Project Configuration
+
+This project is configured in the Hermes desktop app with:
+
+- **Profile:** `trama` (located at `~/.hermes/profiles/trama/`)
+- **Project:** `trama-bootstrap` (primary folder: `tools/trama/`)
+- **Skills:** 6 Trama skills installed (`trama_aprovar`, `trama_plano`, `trama_quadro`, `trama_entrevista`, `trama_arquitetura`, `trama_regras`)
+- **Folders:** `tools/trama/` (primary) and `trama/` (original)
+
+### Skills
+
+| Skill | Description |
+|-------|-------------|
+| `trama-aprovar` | Records human approval of a spec, plan, or PR (RN-503) |
+| `trama-plano` | Transforms approved spec into task plan (T-11) |
+| `trama-quadro` | Kanban board management (T-13) |
+| `trama-entrevista` | Extracts structured spec from markdown briefing |
+| `trama-arquitetura` | Generates project skeleton structure |
+| `trama-regras` | Business rules extraction and validation |
+
+## SOLID Principles Applied
+
+The codebase applies SOLID principles with a **Singleton Service Layer**:
+
+| Principle | Implementation |
+|-----------|----------------|
+| SRP | Each service (PlanService, BoardManager, ApprovalRegistry) has a single responsibility |
+| OCP | Tables of transitions/configurations are injectable |
+| LSP | Interfaces implementable by multiple data sources |
+| ISP | Small, focused interfaces (IPlanService, IBoardManager, IApprovalRegistry) |
+| DIP | Domain depends on abstractions (Protocols), not implementations |
+| Singleton | Single instance manages state per service |
 
 ## Two ways to start
 
