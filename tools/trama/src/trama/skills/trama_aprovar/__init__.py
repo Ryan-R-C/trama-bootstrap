@@ -1,7 +1,7 @@
-"""Skill trama-aprovar: registra aprovação humana de spec, plano ou PR (T-06).
+"""Skill trama-aprovar: registers human approval for spec, plan, or PR (T-06).
 
-A lógica vive em ``trama.approvals`` (comando ``trama approve``); esta
-skill re-exporta a interface para quem a chama como skill.
+Logic lives in ``trama.approvals`` (command ``trama approve``); this
+skill re-exports the interface for invocation as a skill.
 """
 
 from trama.approvals import record_approval  # noqa: F401

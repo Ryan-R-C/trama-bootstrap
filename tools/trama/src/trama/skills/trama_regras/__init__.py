@@ -1,7 +1,7 @@
-"""Skill trama-regras: extrai regras de negócio do briefing aprovado (T-11).
+"""Skill trama-regras: extracts business rules from approved briefing (T-11).
 
-A lógica vive em ``trama.rules`` (função ``extract_business_rules_from_spec``);
-esta skill re-exporta a interface para quem a chama como skill.
+Logic lives in ``trama.rules`` (function ``extract_business_rules_from_spec``);
+this skill re-exports the interface for invocation as a skill.
 """
 
 from trama.rules import extract_business_rules_from_spec  # noqa: F401
