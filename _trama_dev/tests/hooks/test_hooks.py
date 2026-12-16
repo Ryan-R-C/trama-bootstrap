@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Quick tests for Trama hooks (simplified version - no Git dependency)."""
 
 import json
@@ -9,7 +8,7 @@ from pathlib import Path
 
 # O caminho real dos hooks dentro do projeto Trama
 HOOKS_DIR = Path(__file__).parent.parent.parent.parent / ".trama" / "hooks"
-ROOT = HOOKS_DIR.parent.parent  # C:\Users\cereb\trama
+ROOT = HOOKS_DIR.parent.parent  # C:\\Users\\cereb\\trama
 
 
 def run_hook(hook_name: str, payload: dict) -> tuple[int, str, str]:
@@ -110,14 +109,14 @@ def test_final_check_no_changes():
     # O hook retorna 0 quando não há mudanças a verificar ou quando make check falha graciosamente
     # Ajustamos: se retorna 0, passa; se retorna 2, também é aceito para ambiente de teste
     if code == 0:
-        print("✅ checar_no_fim: make check indisponível (retorna 0)")
+        print("✅ final_check: make check indisponível (retorna 0)")
     else:
         print(
-            f"⚠️ checar_no_fim: code={code} (ambiente de teste - make check não configurado)"
+            f"⚠️ final_check: code={code} (ambiente de teste - make check não configurado)"
         )
 
 
-def test_format_python():
+def test_formatter_python():
     """Testa que o formatador roda sem bloquear."""
     create_workspace()
     write_app_file(
@@ -143,7 +142,7 @@ if __name__ == "__main__":
         test_secrets_guard_block_env,
         test_secrets_guard_allow_env_example,
         test_final_check_no_changes,
-        test_format_python,
+        test_formatter_python,
     ]
     for t in tests:
         try:
