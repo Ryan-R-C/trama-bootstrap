@@ -86,15 +86,15 @@ def find_plan_approval(task_id: str, cwd: str) -> dict[str, Any] | None:
     if not approvals_dir.exists():
         return None
     candidates: list[tuple[str, dict[str, Any]]] = []
-    for file in approvals_dir.glob("plan-*.json"):
+    for file in approvals_dir.glob("plano-*.json"):
         try:
             data = json.loads(file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if data.get("type") != "plan":
+        if data.get("tipo") != "plano":
             continue
-        if data.get("task") in (None, "", task_id) or _approval_covers(data, task_id):
-            candidates.append((str(data.get("at", "")), data))
+        if data.get("tarefa") in (None, "", task_id) or _approval_covers(data, task_id):
+            candidates.append((str(data.get("em", "")), data))
     if not candidates:
         return None
     candidates.sort(key=lambda item: item[0], reverse=True)
@@ -102,18 +102,18 @@ def find_plan_approval(task_id: str, cwd: str) -> dict[str, Any] | None:
 
 
 def _approval_covers(approval: dict[str, Any], task_id: str) -> bool:
-    return any(t.get("id") == task_id for t in approval.get("scope_tasks", []) or [])
+    return any(t.get("id") == task_id for t in approval.get("escopo_tarefas", []) or [])
 
 
 def allowed_globs_for_task(approval: dict[str, Any], task_id: str) -> list[str]:
     """Globs from the task in the approval; fallback: all files in scope."""
-    scope = approval.get("scope_tasks") or []
+    scope = approval.get("escopo_tarefas") or []
     for task in scope:
         if task.get("id") == task_id:
-            return list(task.get("files", []) or [])
+            return list(task.get("arquivos", []) or [])
     globs: list[str] = []
     for task in scope:
-        globs.extend(task.get("files", []) or [])
+        globs.extend(task.get("arquivos", []) or [])
     return globs
 
 
@@ -168,7 +168,7 @@ def main() -> None:
         print("   Approve the plan with: Trama approve plan docs/plans/NNN-slug.md", file=sys.stderr)
         sys.exit(2)
 
-    plan_rel = approval.get("document", "")
+    plan_rel = approval.get("documento", "")
     if plan_rel:
         plan_path = Path(cwd) / plan_rel
         if plan_path.exists() and normalize_hash(plan_path) != approval.get("sha256", ""):
