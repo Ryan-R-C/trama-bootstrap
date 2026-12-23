@@ -8,7 +8,9 @@ from pathlib import Path
 from trama.contracts.spec import RegraNegocio
 
 
-def extract_business_rules_from_spec(spec_dir: Path) -> tuple[list[RegraNegocio], list[str]]:
+def extract_business_rules_from_spec(
+    spec_dir: Path,
+) -> tuple[list[RegraNegocio], list[str]]:
     """Extract business rules from docs/spec/01-objetivos.md and briefing.
 
     Applies metric -> process -> people -> technology pattern.
@@ -38,15 +40,27 @@ def extract_business_rules_from_spec(spec_dir: Path) -> tuple[list[RegraNegocio]
         briefing_content = briefing_path.read_text(encoding="utf-8")
 
     # Extract rules already defined in briefing (RN-XXX pattern)
-    rn_matches = list(re.finditer(r"(RN-\d{1,3}):\s*(.+?)(?=\nRN-\d{1,3}|$)", briefing_content, re.DOTALL))
+    rn_matches = list(
+        re.finditer(
+            r"(RN-\d{1,3}):\s*(.+?)(?=\nRN-\d{1,3}|$)", briefing_content, re.DOTALL
+        )
+    )
 
     for i, match in enumerate(rn_matches, 1):
         rn_id = match.group(1)
         rule_text = match.group(2).strip()
 
         # Extract example if present in briefing
-        example_match = re.search(r"exemplo[s]?:\s*(.+?)(?=\n|\Z)", briefing_content[match.end():], re.IGNORECASE)
-        example = example_match.group(1).strip() if example_match else f"Concrete example for {rn_id}"
+        example_match = re.search(
+            r"exemplo[s]?:\s*(.+?)(?=\n|\Z)",
+            briefing_content[match.end() :],
+            re.IGNORECASE,
+        )
+        example = (
+            example_match.group(1).strip()
+            if example_match
+            else f"Concrete example for {rn_id}"
+        )
 
         rules.append(
             RegraNegocio(
