@@ -20,3 +20,12 @@ secrets/
 
 # Trama runtime scratch
 .trama/tmp/
+
+# Additional exclusions for scaffold
+.trama/approvals/*
+!.trama/approvals/.gitkeep
+dist/
+build/
+*.egg-info/
+.DS_Store
+Thumbs.db

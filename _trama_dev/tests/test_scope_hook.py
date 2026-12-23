@@ -17,7 +17,7 @@ import yaml
 from trama.approvals import record_approval
 from trama.cli_helpers import load_plan_document
 
-HOOK = Path(__file__).resolve().parents[2] / ".trama" / "hooks" / "guarda_escopo.py"
+HOOK = Path(__file__).resolve().parents[2] / ".trama" / "hooks" / "scope_guard.py"
 PLAN_REL = "docs/plans/003-limitar-cartoes-por-coluna.md"
 APPROVED_AT = "2026-12-14T16:40:00-03:00"
 
