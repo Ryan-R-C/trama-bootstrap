@@ -348,7 +348,7 @@ def init(briefing, name, dest):
     click.echo("📊 Step 5/5: Initializing Kanban board...")
     board_path = Path(dest) / ".trama" / "board.json"
     board_path.parent.mkdir(parents=True, exist_ok=True)
-    board = init_board(board_path)
+    init_board(board_path)
     click.echo(f"  ✅ Board saved to: {board_path}")
 
     click.echo("\n🎉 Init complete! Your project is ready.")
