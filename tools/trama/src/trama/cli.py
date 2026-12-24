@@ -62,7 +62,7 @@ def _validate_doc(doc_type: str, file_path: Path) -> None:
         if file_path.suffix in [".yaml", ".yml"]:
             data = yaml.safe_load(text)
         elif text.lstrip().startswith("---"):
-            # Markdown plan: the contract lives in the YAML frontmatter (T-06).
+            # Plan in Markdown: contract lives in frontmatter YAML (T-06).
             fm = text.split("---", 2)[1]
             data = yaml.safe_load(fm)
         else:
@@ -127,7 +127,7 @@ def plan_cmd():
     help="Diretório dos planos",
 )
 def plan_new(spec_path, titulo, plans_dir):
-    """Gerar um plano válido a partir de um spec aprovado (T-11)."""
+    """Generate a valid plan from an approved spec (T-11)."""
     spec = Spec.model_validate_json(Path(spec_path).read_text(encoding="utf-8"))
     plans = Path(plans_dir)
     plan = create_plan(spec, plans_dir=plans, titulo=titulo)
@@ -154,7 +154,7 @@ def approvals_cmd():
     help="Raiz do repositório",
 )
 def approvals_status(tipo, root_path):
-    """Estado da aprovação mais recente de TIPO: válida, inválida ou nenhuma."""
+    """Status of the most recent TIPO approval: valid, invalid, or none."""
     root = Path(root_path)
     approvals_dir = root / APPROVALS_DIR
     if not approvals_dir.exists():
@@ -200,7 +200,7 @@ def approvals_status(tipo, root_path):
 )
 @click.option("--note", "observacoes", default="", help="Observações")
 def approve_cmd(tipo, documento, aprovado_por, origem, observacoes):
-    """Registrar uma aprovação humana (T-12, RN-503)."""
+    """Register a human approval (T-12, RN-503)."""
     doc_path = Path(documento).resolve()
     root = Path.cwd()
     try:
@@ -234,7 +234,7 @@ def approve_cmd(tipo, documento, aprovado_por, origem, observacoes):
     help="Raiz do repositório",
 )
 def verify_approvals_cmd(root_path):
-    """Conferir aprovações: hash bate e autor do commit não é bot (T-12)."""
+    """Verify approvals: hash matches and commit author is not a bot (T-12)."""
     problems = verify_approvals(Path(root_path))
     if problems:
         for problem in problems:
@@ -260,7 +260,7 @@ def board_cmd():
     help="Caminho do quadro",
 )
 def board_init(board_path):
-    """Criar o quadro inicial com as 7 colunas."""
+    """Create the initial board with the 7 columns."""
     path = Path(board_path)
     init_board(path)
     click.echo(f"✅ quadro inicializado: {path}")
@@ -271,7 +271,7 @@ def board_init(board_path):
     "--path", "board_path", default=".trama/board.json", type=click.Path(exists=True)
 )
 def board_show(board_path):
-    """Mostrar o quadro por coluna."""
+    """Show the board by column."""
     board = load_board(Path(board_path))
     for col in board.colunas:
         cards = [c for c in board.cartoes if c.coluna == col]
@@ -290,7 +290,7 @@ def board_show(board_path):
     type=click.Path(exists=True),
 )
 def board_move(card_id, para, board_path):
-    """Mover um cartão um passo para a frente (confere a tabela)."""
+    """Move a card one step forward (validates against the table)."""
     try:
         card = move_card(Path(board_path), card_id, para)
     except BoardError as e:
@@ -312,7 +312,7 @@ def board_move(card_id, para, board_path):
     "--path", "board_path", default=".trama/board.json", type=click.Path(exists=True)
 )
 def board_add(titulo, plano, board_path):
-    """Criar um cartão (um por tarefa ao montar o plano)."""
+    """Create a card (one per task when assembling the plan)."""
     card = create_card(Path(board_path), titulo=titulo, plano=plano)
     click.echo(f"✅ cartão criado: {card.id} (Ideias) — {card.titulo}")
 
@@ -351,40 +351,40 @@ class InitService:
             Tuple of (spec, plan, board) for verification.
         """
         # Step 1: Extract spec from briefing
-        click.echo("📝 Step 1/5: Extraindo especificação do briefing...")
+        click.echo("📝 Step 1/5: Extracting specification from briefing...")
         spec = self._extract_spec(briefing, project_name)
-        click.echo(f"  ✅ Spec gerada com {len(spec.regras)} regras")
+        click.echo(f"  ✅ Spec generated with {len(spec.regras)} rules")
 
         # Step 2: Validate spec
-        click.echo("✅ Step 2/5: Validando especificação...")
+        click.echo("✅ Step 2/5: Validating specification...")
         try:
             CONTRACTS["spec"](**spec.model_dump())
-            click.echo("  ✅ Spec válida")
+            click.echo("  ✅ Spec valid")
         except ValidationError as e:
-            click.echo(f"❌ Spec inválida: {e}", err=True)
+            click.echo(f"❌ Invalid spec: {e}", err=True)
             raise click.Abort()
 
         # Step 3: Generate plan (PlanGenerator protocol → markdown T-06)
-        click.echo("📋 Step 3/5: Gerando plano de implementação...")
+        click.echo("📋 Step 3/5: Generating implementation plan...")
         plans_dir = dest / "docs" / "plans"
         plan = self._plan_generator.generate(spec, plans_dir, project_name)
         plan_path = write_plan_file(plan, plans_dir)
-        click.echo(f"  ✅ Plano salvo em: {plan_path}")
+        click.echo(f"  ✅ Plan saved to: {plan_path}")
 
         # Step 4: Generate skeleton — one file per entry of the generated dict
-        click.echo("🏗️  Step 4/5: Gerando esqueleto FastAPI-MVC...")
+        click.echo("🏗️  Step 4/5: Generating FastAPI-MVC skeleton...")
         files = self._skeleton_generator.generate(spec, project_name)
         for rel_path, content in files.items():
             file_path = dest / rel_path
             file_path.parent.mkdir(parents=True, exist_ok=True)
             file_path.write_text(content, encoding="utf-8")
-        click.echo(f"  ✅ {len(files)} arquivos gerados em {dest}")
+        click.echo(f"  ✅ {len(files)} files generated in {dest}")
 
         # Step 5: Initialize board (BoardManagerProtocol → .trama/board.json)
-        click.echo("📊 Step 5/5: Inicializando quadro Kanban...")
+        click.echo("📊 Step 5/5: Initializing Kanban board...")
         board_path = dest / ".trama" / "board.json"
         board = self._board_manager.init_board(board_path)
-        click.echo(f"  ✅ Quadro salvo em: {board_path}")
+        click.echo(f"  ✅ Board saved to: {board_path}")
 
         return spec, plan, board
 
@@ -392,16 +392,16 @@ class InitService:
 @main.command()
 @click.option("--briefing", required=True, help="Path to briefing markdown file")
 @click.option("--name", default="MinhaAplicacao", help="Nome do projeto")
-@click.option("--dest", default="src/minha_app", help="Diretorio de saida")
+@click.option("--dest", default="src/minha_app", help="Output directory")
 def init(briefing, name, dest):
-    """Gerar o esqueleto completo do projeto a partir de um briefing.
+    """Generate the complete project skeleton from a briefing.
 
     Flow:
-    1. Validar briefing
-    2. Gerar spec a partir do briefing
-    3. Gerar plano a partir do spec
-    4. Gerar skeleton fastapi-mvc
-    5. Criar estrutura de quadros kanban
+    1. Validate briefing
+    2. Generate spec from briefing
+    3. Generate plan from spec
+    4. Generate FastAPI-MVC skeleton
+    5. Create Kanban board structure
     """
     briefing_path = Path(briefing).resolve()
     dest_path = Path(dest)
@@ -409,8 +409,8 @@ def init(briefing, name, dest):
     service = InitService()
     _spec, _plan, _board = service.run(briefing_path, name, dest_path)
 
-    click.echo("\n🎉 Init completo! Seu projeto está pronto.")
-    click.echo("\nPróximos passos:")
+    click.echo("\n🎉 Init complete! Your project is ready.")
+    click.echo("\nNext steps:")
     click.echo(f"  $ cd {dest}")
     click.echo("  $ uv sync")
     click.echo("  $ make check")

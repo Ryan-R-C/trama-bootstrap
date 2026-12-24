@@ -8,7 +8,7 @@ from trama.contracts.spec import Spec
 from trama.services import get_skeleton_service
 
 
-def generate_skeleton(spec: Spec, project_name: str = "MinhaAplicacao") -> dict:
+def generate_skeleton(spec: Spec, project_name: str = "MyApplication") -> dict:
     """Return the FastAPI-MVC skeleton file dictionary.
 
     Delegates to :class:`trama.services.SkeletonService`.

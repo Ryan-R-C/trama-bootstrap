@@ -4,4 +4,4 @@ A lógica vive em ``trama.plans`` (comando ``trama plan new``); esta
 skill re-exporta a geração para quem a chama como skill.
 """
 
-from trama.plans import create_plan  # noqa: F401
+from trama.plans import create_plan, write_plan_file  # noqa: F401
