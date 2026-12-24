@@ -37,7 +37,7 @@ def validate(doc_type, file_path):
         if path.suffix in [".yaml", ".yml"]:
             data = yaml.safe_load(text)
         elif text.lstrip().startswith("---"):
-            # Plano em Markdown: o contrato vive no frontmatter YAML (T-06).
+            # Plan in Markdown: contract lives in frontmatter YAML (T-06).
             fm = text.split("---", 2)[1]
             data = yaml.safe_load(fm)
         else:
@@ -86,7 +86,7 @@ def plan_cmd():
     "--plans-dir", default="docs/plans", type=click.Path(), help="Diretório dos planos"
 )
 def plan_new(spec_path, titulo, plans_dir):
-    """Gerar um plano válido a partir de um spec aprovado (T-11)."""
+    """Generate a valid plan from an approved spec (T-11)."""
     from trama.plans import create_plan, write_plan_file
 
     spec = Spec.model_validate_json(Path(spec_path).read_text(encoding="utf-8"))
@@ -115,7 +115,7 @@ def approvals_cmd():
     help="Raiz do repositório",
 )
 def approvals_status(tipo, root_path):
-    """Estado da aprovação mais recente de TIPO: válida, inválida ou nenhuma."""
+    """Status of the most recent TIPO approval: valid, invalid, or none."""
     import json
 
     from trama.approvals import APPROVALS_DIR, compute_document_hash
@@ -165,7 +165,7 @@ def approvals_status(tipo, root_path):
 )
 @click.option("--note", "observacoes", default="", help="Observações")
 def approve_cmd(tipo, documento, aprovado_por, origem, observacoes):
-    """Registrar uma aprovação humana (T-12, RN-503)."""
+    """Register a human approval (T-12, RN-503)."""
     from trama.approvals import _git_config_approver, record_approval
 
     doc_path = Path(documento).resolve()
@@ -201,7 +201,7 @@ def approve_cmd(tipo, documento, aprovado_por, origem, observacoes):
     help="Raiz do repositório",
 )
 def verify_approvals_cmd(root_path):
-    """Conferir aprovações: hash bate e autor do commit não é bot (T-12)."""
+    """Verify approvals: hash matches and commit author is not a bot (T-12)."""
     from trama.approvals import verify_approvals
 
     problems = verify_approvals(Path(root_path))
@@ -229,7 +229,7 @@ def board_cmd():
     help="Caminho do quadro",
 )
 def board_init(board_path):
-    """Criar o quadro inicial com as 7 colunas."""
+    """Create the initial board with the 7 columns."""
     from trama.board import init_board
 
     path = Path(board_path)
@@ -242,7 +242,7 @@ def board_init(board_path):
     "--path", "board_path", default=".trama/board.json", type=click.Path(exists=True)
 )
 def board_show(board_path):
-    """Mostrar o quadro por coluna."""
+    """Show the board by column."""
     from trama.board import load_board
 
     board = load_board(Path(board_path))
@@ -260,7 +260,7 @@ def board_show(board_path):
     "--path", "board_path", default=".trama/board.json", type=click.Path(exists=True)
 )
 def board_move(card_id, para, board_path):
-    """Mover um cartão um passo para a frente (confere a tabela)."""
+    """Move a card one step forward (validates against the table)."""
     from trama.board import BoardError, move_card
 
     try:
@@ -284,7 +284,7 @@ def board_move(card_id, para, board_path):
     "--path", "board_path", default=".trama/board.json", type=click.Path(exists=True)
 )
 def board_add(titulo, plano, board_path):
-    """Criar um cartão (um por tarefa ao montar o plano)."""
+    """Create a card (one per task when assembling the plan)."""
     from trama.board import create_card
 
     card = create_card(Path(board_path), titulo=titulo, plano=plano)
@@ -294,64 +294,65 @@ def board_add(titulo, plano, board_path):
 @main.command()
 @click.option("--briefing", required=True, help="Path to briefing markdown file")
 @click.option("--name", default="MinhaAplicacao", help="Nome do projeto")
-@click.option("--dest", default="src/minha_app", help="Diretorio de saida")
+@click.option("--dest", default="src/minha_app", help="Output directory")
 def init(briefing, name, dest):
-    """Gerar o esqueleto completo do projeto a partir de um briefing.
+    """Generate the complete project skeleton from a briefing.
 
     Flow:
-    1. Validar briefing
-    2. Gerar spec a partir do briefing
-    3. Gerar plano a partir do spec
-    4. Gerar skeleton fastapi-mvc
-    5. Criar estrutura de quadros kanban
+    1. Validate briefing
+    2. Generate spec from briefing
+    3. Generate plan from spec
+    4. Generate FastAPI-MVC skeleton
+    5. Create Kanban board structure
     """
+    from trama.plans import create_plan, write_plan_file
     from trama.skills.trama_arquitetura import generate_skeleton
     from trama.skills.trama_entrevista import extract_spec_from_briefing
-    from trama.skills.trama_plano import generate_plan
     from trama.skills.trama_quadro import init_board
 
     briefing_path = Path(briefing).resolve()
 
-    # Step 1: Extrair spec do briefing
-    click.echo("📝 Step 1/5: Extraindo especificação do briefing...")
+    # Step 1: Extract spec from briefing
+    click.echo("📝 Step 1/5: Extracting specification from briefing...")
     spec = extract_spec_from_briefing(briefing_path, name)
-    click.echo(f"  ✅ Spec gerada com {len(spec.regras)} regras")
+    click.echo(f"  ✅ Spec generated with {len(spec.regras)} rules")
 
-    # Step 2: Validar spec
-    click.echo("✅ Step 2/5: Validando especificação...")
+    # Step 2: Validate spec
+    click.echo("✅ Step 2/5: Validating specification...")
     try:
         CONTRACTS["spec"](**spec.model_dump())
-        click.echo("  ✅ Spec válida")
+        click.echo("  ✅ Spec valid")
     except ValidationError as e:
-        click.echo(f"❌ Spec inválida: {e}", err=True)
+        click.echo(f"❌ Invalid spec: {e}", err=True)
         raise click.Abort()
 
-    # Step 3: Gerar plano
-    click.echo("📋 Step 3/5: Gerando plano de implementação...")
-    plan = generate_plan(spec, name)
-    plan_path = Path(dest) / "docs" / "plans" / plan.id
-    plan_path.parent.mkdir(parents=True, exist_ok=True)
-    plan_path.write_text(plan.model_dump_json())
-    click.echo(f"  ✅ Plano salvo em: {plan_path}")
+    # Step 3: Generate plan
+    click.echo("📋 Step 3/5: Generating implementation plan...")
+    plans_dir = Path(dest) / "docs" / "plans"
+    plan = create_plan(spec, plans_dir=plans_dir, titulo=name)
+    plan_path = write_plan_file(plan, plans_dir=plans_dir)
+    click.echo(f"  ✅ Plan saved to: {plan_path}")
 
-    # Step 4: Gerar skeleton fastapi-mvc
-    click.echo("🏗️  Step 4/5: Gerando skeleton FastAPI-MVC...")
-    generate_skeleton(spec, name)
+    # Step 4: Generate skeleton fastapi-mvc
+    click.echo("🏗️  Step 4/5: Generating FastAPI-MVC skeleton...")
+    skeleton_files = generate_skeleton(spec, name)
     skeleton_path = Path(dest) / "src" / name.replace(" ", "_")
     skeleton_path.mkdir(parents=True, exist_ok=True)
-    # Escrever files do skeleton...
-    click.echo(f"  ✅ Skeleton salvo em: {skeleton_path}")
+    for rel_path, content in skeleton_files.items():
+        file_path = skeleton_path / rel_path
+        file_path.parent.mkdir(parents=True, exist_ok=True)
+        file_path.write_text(content, encoding="utf-8")
+    click.echo(f"  ✅ Skeleton saved to: {skeleton_path}")
 
-    # Step 5: Inicializar quadro kanban
-    click.echo("📊 Step 5/5: Inicializando quadro Kanban...")
-    board = init_board(name)
-    board_path = Path(dest) / "docs" / "board.json"
+    # Step 5: Initialize Kanban board
+    click.echo("📊 Step 5/5: Initializing Kanban board...")
+    board_path = Path(dest) / ".trama" / "board.json"
     board_path.parent.mkdir(parents=True, exist_ok=True)
-    board_path.write_text(board.model_dump_json(indent=2))
-    click.echo(f"  ✅ Quadro salvo em: {board_path}")
+    init_board(board_path)
+    click.echo(f"  ✅ Board saved to: {board_path}")
 
-    click.echo("\n🎉 Init completo! Seu projeto está pronto.")
-    click.echo("\nPróximos passos:")
+    click.echo("\n🎉 Init complete! Your project is ready.")
+    click.echo("\nNext steps:")
     click.echo(f"  $ cd {dest}")
     click.echo("  $ uv sync")
     click.echo("  $ make check")
