@@ -60,12 +60,18 @@ def _slug_da_regra(rn_id: str, regra: str) -> str:
 
 
 def create_plan(spec: Spec, plans_dir: Path, titulo: str = "") -> Plan:
-    """Gera um Plan válido a partir de um Spec aprovado.
+    """Generate a valid Plan from an approved Spec (T-11).
 
-    Uma tarefa por regra de negócio, na primeira camada cujo molde cabe
-    no limite de arquivos; o hash do spec vem do JSON canônico (o mesmo
-    que ``trama validate`` usaria).
+    One task per business rule, in the first layer whose template fits
+    within the file limit; the spec hash comes from the canonical JSON (the
+    same that ``trama validate`` would use).
+
+    Raises:
+        ValueError: If the spec has no objectives.
     """
+    if not spec.objetivos:
+        raise ValueError("objetivos must contain at least one item")
+
     numero = next_plan_number(plans_dir)
     spec_hash = _sha256_documento(spec.model_dump_json())
 
