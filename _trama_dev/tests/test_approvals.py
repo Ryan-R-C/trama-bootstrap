@@ -1,7 +1,7 @@
-"""T-12: módulo approvals.py — registro e verificação de aprovações.
+"""T-12: approvals.py — approval recording and verification.
 
-Critérios do roadmap: editar o documento invalida a aprovação;
-``verify-approvals`` falha em aprovação criada por commit de bot.
+Roadmap criteria: editing the document invalidates the approval;
+``verify-approvals`` fails on an approval created by a bot commit.
 """
 
 from __future__ import annotations
@@ -33,8 +33,8 @@ def test_hash_changes_when_document_changes(tmp_path: Path) -> None:
     doc.write_text("linha 1\nlinha 2 alterada\n", encoding="utf-8")
     h2 = compute_document_hash(doc)
     assert h1 != h2
-    # Normalização: CRLF e espaços no fim de linha não mudam o hash.
-    # write_bytes porque write_text traduz \n→\r\n no Windows e corromperia o arquivo.
+    # Normalization: CRLF and trailing spaces at line ends do not change the hash.
+    # write_bytes because write_text translates \n to \r\n on Windows and would corrupt the file.
     doc.write_bytes(b"linha 1\r\nlinha 2   \r\n")
     assert compute_document_hash(doc) == h1
 
@@ -76,9 +76,9 @@ def test_latest_valid_approval_picks_newest_matching(tmp_path: Path) -> None:
         aprovado_por="Ryan <r@exemplo.com>",
         origem="local",
     )
-    # Documento muda: a 1ª aprovação deixa de valer…
+    # Document changes: the 1st approval stops counting...
     doc.write_text("# v2\n", encoding="utf-8")
-    # …e uma nova aprovação vale.
+    # ...and a new approval counts.
     record_approval(
         root=tmp_path,
         tipo="spec",
@@ -97,8 +97,8 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def test_verify_approvals_rejects_bot_created_approval(tmp_path: Path) -> None:
-    # A detecção de bot não depende de git: passa pelo autor do commit
-    # (função pura _is_bot_author) e pelo verify sobre o arquivo gravado.
+    # Bot detection does not depend on git: it checks the commit author
+    # (pure function _is_bot_author) and verify over the written file.
     from trama.approvals import _is_bot_author
 
     assert _is_bot_author("Trama CI", "trama-ci@users.noreply.github.com")
@@ -106,7 +106,7 @@ def test_verify_approvals_rejects_bot_created_approval(tmp_path: Path) -> None:
         "github-actions[bot]", "41898282+github-actions[bot]@users.noreply.github.com"
     )
     assert not _is_bot_author("Ryan Costa", "ryan@exemplo.com")
-    # E um arquivo de aprovação com autor de bot seria recusado pela checagem:
+    # An approval file with a bot author would be rejected by the check:
     _write_doc(tmp_path, "# briefing\n")
     record_approval(
         root=tmp_path,
@@ -115,13 +115,13 @@ def test_verify_approvals_rejects_bot_created_approval(tmp_path: Path) -> None:
         aprovado_por="Ryan <r@exemplo.com>",
         origem="runner",
     )
-    # Sem git real no ambiente de teste, verify só confere o hash (verde):
+    # Without real git in the test environment, verify only checks the hash (green):
     assert verify_approvals(tmp_path) == []
 
 
 def test_verify_approvals_ok_for_human_commit(tmp_path: Path) -> None:
-    # Mesmo caminho do teste de bot: sem git no ambiente, verify_approvals
-    # valida hash e contrato; a detecção de bot é testada diretamente.
+    # Same path as the bot test: without git in the environment, verify_approvals
+    # checks hash and contract; bot detection is tested directly.
     _write_doc(tmp_path, "# briefing\n")
     record_approval(
         root=tmp_path,

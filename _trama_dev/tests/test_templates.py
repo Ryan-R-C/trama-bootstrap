@@ -29,11 +29,11 @@ REQUIRED = [
 
 def test_all_seven_templates_exist() -> None:
     for name in REQUIRED:
-        assert (TEMPLATES_DIR / name).is_file(), f"template ausente: templates/{name}"
+        assert (TEMPLATES_DIR / name).is_file(), f"missing template: templates/{name}"
 
 
 def _frontmatter(text: str) -> dict:
-    assert text.startswith("---\n"), "template de plano deve abrir com frontmatter YAML"
+    assert text.startswith("---\n"), "plan template must open with YAML frontmatter"
     _, fm, _ = text.split("---\n", 2)
     data = yaml.safe_load(fm)
     assert isinstance(data, dict)
@@ -44,13 +44,13 @@ def test_plan_template_frontmatter_is_valid_plan() -> None:
     text = (TEMPLATES_DIR / "plano.md").read_text(encoding="utf-8")
     data = _frontmatter(text)
     plan = Plan(**data)
-    assert plan.tarefas, "plano do template deve conter ao menos um exemplo de tarefa"
+    assert plan.tarefas, "template plan must contain at least one example task"
 
 
 def test_rules_template_uses_rn_mold() -> None:
     text = (TEMPLATES_DIR / "regras.md").read_text(encoding="utf-8")
     for marker in ("Regra:", "Exemplo:", "Teste esperado:", "Origem:"):
-        assert marker in text, f"molde RN sem o campo '{marker}'"
+        assert marker in text, f"RN mold missing field '{marker}'"
 
 
 def test_adr_template_has_all_sections() -> None:
@@ -62,4 +62,4 @@ def test_adr_template_has_all_sections() -> None:
         "Consequências",
         "Status",
     ):
-        assert section in text, f"ADR sem a seção '{section}'"
+        assert section in text, f"ADR missing section '{section}'"

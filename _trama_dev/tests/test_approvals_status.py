@@ -34,7 +34,7 @@ def test_approvals_status_reports_valid_and_missing(
     assert result.exit_code == 0
     assert "válida" in result.output.lower()
 
-    # Edita o documento → aprovação inválida.
+    # Edit the document → the approval becomes invalid.
     _write_doc(tmp_path, "# briefing alterado\n")
     result = runner.invoke(main, ["approvals", "status", "spec"])
     assert result.exit_code == 0

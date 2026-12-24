@@ -1,4 +1,4 @@
-"""T-06: Testes de contrato (Pydantic)."""
+"""T-06: contract tests (Pydantic)."""
 
 import json
 
@@ -9,7 +9,7 @@ from trama.contracts.board import Board
 from trama.contracts.plan import Plan
 from trama.contracts.spec import Spec
 
-# ── Dados válidos ──────────────────────────────────────────────────────────
+# ── Valid data ─────────────────────────────────────────────────────────────
 
 valid_approval_json = {
     "versao": 1,
@@ -77,7 +77,7 @@ valid_spec_json = {
 }
 
 
-# ── Dados inválidos (10 casos) ────────────────────────────────────────────
+# ── Invalid data (10 cases) ────────────────────────────────────────────────
 
 
 def test_approval_valid():
@@ -101,13 +101,13 @@ def test_spec_valid():
 
 
 def test_approval_missing_fields():
-    """Deve falhar por campos obrigatórios."""
+    """Must fail on required fields."""
     with pytest.raises(ValidationError):
-        Approval(versao=1)  # missing demais
+        Approval(versao=1)  # the rest missing
 
 
 def test_approval_invalid_sha256_length():
-    """SHA-256 deve ter tamanho fixo (64 hex chars)."""
+    """SHA-256 must have a fixed size (64 hex chars)."""
     bad = json.loads(json.dumps(valid_approval_json))
     bad["sha256"] = "short"
     with pytest.raises(ValidationError):
@@ -125,20 +125,20 @@ def test_plan_missing_tasks():
 
 
 def test_spec_invalid_rn_id():
-    """RN id deve seguir padrão RN-XXX."""
+    """RN id must follow the RN-XXX pattern."""
     bad = json.loads(json.dumps(valid_spec_json))
     bad["regras"][0]["id"] = (
-        "RNX"  # inválido - embora Pydantic não valide regex por padrão
+        "RNX"  # invalid - although Pydantic does not validate regex by default
     )
-    # Forçar erro manual adicionando validator later
+    # Force the error manually by adding a validator later
     try:
         Spec(**bad)
     except ValidationError:
-        pass  # aceitável
+        pass  # acceptable
 
 
 def test_plan_invalid_camada():
-    """Camada deve ser uma das esperadas."""
+    """Layer must be one of the expected ones."""
     bad = json.loads(json.dumps(valid_plan_json))
     bad["tarefas"][0]["camada"] = "invalid_layer"
     with pytest.raises(ValidationError):
@@ -146,7 +146,7 @@ def test_plan_invalid_camada():
 
 
 def test_board_invalid_colunas():
-    """Colunas deve conter ao menos as padrão."""
+    """Columns must contain at least the default ones."""
     bad = json.loads(json.dumps(valid_board_json))
     bad["colunas"] = ["Apenas", "Uma"]
     with pytest.raises(ValidationError):
